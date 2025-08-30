@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Jet Engine Simulator</title>
+    <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            color: white;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            height: 100vh;
+            gap: 20px;
+            padding: 20px;
+        }
+        
+        .viewer-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            position: relative;
+        }
+        
+        #sketchfab-viewer {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        
+        .controls-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            overflow-y: auto;
+        }
+        
+        .panel-header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        
+        .panel-header h1 {
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #e0e0e0;
+        }
+        
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.2);
+            outline: none;
+            margin-bottom: 8px;
+        }
+        
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 212, 255, 0.3);
+        }
+        
+        .value-display {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            color: #00d4ff;
+            text-align: center;
+        }
+        
+        .preset-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+        
+        .preset-btn {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(0, 153, 204, 0.2));
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+        
+        .preset-btn:hover {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.4), rgba(0, 153, 204, 0.4));
+            transform: translateY(-2px);
+        }
+        
+        .performance-display {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        
+        .perf-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .perf-label {
+            color: #b0b0b0;
+        }
+        
+        .perf-value {
+            color: #00d4ff;
+            font-weight: 600;
+        }
+        
+        .status-indicator {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff4444;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.running {
+            background: #44ff44;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 60vh auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="viewer-container">
+            <iframe id="sketchfab-viewer" src="" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"></iframe>
+            <div class="status-indicator">
+                <div class="status-dot" id="status-dot"></div>
+                <span id="status-text">Engine Off</span>
+            </div>
+        </div>
+        
+        <div class="controls-panel">
+            <div class="panel-header">
+                <h1>🚀 Engine Controls</h1>
+                <p>Interactive Brayton Cycle Simulation</p>
+            </div>
+            
+            <div class="preset-buttons">
+                <button class="preset-btn" onclick="loadPreset('idle')">Idle</button>
+                <button class="preset-btn" onclick="loadPreset('cruise')">Cruise</button>
+                <button class="preset-btn" onclick="loadPreset('takeoff')">Takeoff</button>
+                <button class="preset-btn" onclick="loadPreset('afterburner')">Max Power</button>
+            </div>
+            
+            <div class="control-group">
+                <label for="compressor-pr">Compressor Pressure Ratio</label>
+                <input type="range" id="compressor-pr" min="4" max="30" value="12" step="0.5" oninput="updateEngine()">
+                <div class="value-display" id="compressor-pr-value">12.0:1</div>
+            </div>
+            
+            <div class="control-group">
+                <label for="fuel-flow">Fuel Flow Rate (kg/s)</label>
+                <input type="range" id="fuel-flow" min="0.1" max="8" value="1.5" step="0.1" oninput="updateEngine()">
+                <div class="value-display" id="fuel-flow-value">1.5 kg/s</div>
+            </div>
+            
+            <div class="control-group">
+                <label for="air-flow">Air Flow Rate (kg/s)</label>
+                <input type="range" id="air-flow" min="10" max="150" value="50" step="5" oninput="updateEngine()">
+                <div class="value-display" id="air-flow-value">50 kg/s</div>
+            </div>
+            
+            <div class="performance-display">
+                <h3 style="margin-bottom: 15px; color: #00d4ff;">Performance Data</h3>
+                <div class="perf-item">
+                    <span class="perf-label">Thrust:</span>
+                    <span class="perf-value" id="thrust-display">0 N</span>
+                </div>
+                <div class="perf-item">
+                    <span class="perf-label">Efficiency:</span>
+                    <span class="perf-value" id="efficiency-display">0%</span>
+                </div>
+                <div class="perf-item">
+                    <span class="perf-label">Exhaust Temp:</span>
+                    <span class="perf-value" id="temp-display">0 K</span>
+                </div>
+                <div class="perf-item">
+                    <span class="perf-label">Exhaust Velocity:</span>
+                    <span class="perf-value" id="velocity-display">0 m/s</span>
+                </div>
+                <div class="perf-item">
+                    <span class="perf-label">Fuel Consumption:</span>
+                    <span class="perf-value" id="sfc-display">0 kg/s/N</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let viewer = null;
+        let engineRunning = false;
+        
+        // Initialize Sketchfab viewer
+        function initializeViewer() {
+            const iframe = document.getElementById('sketchfab-viewer');
+            const uid = 'ea66c2db873d4182b116529697d18571'; // The jet engine model ID
+            
+            iframe.src = `https://sketchfab.com/models/${uid}/embed?autostart=1&ui_controls=0&ui_infos=0&ui_inspector=0&ui_stop=0&ui_watermark=0&ui_ar=0&ui_help=0&ui_settings=0&ui_vr=0&ui_fullscreen=0&ui_annotations=0`;
+            
+            const client = new Sketchfab(iframe);
+            
+            client.init(uid, {
+                success: function onSuccess(api) {
+                    viewer = api;
+                    viewer.start();
+                    console.log('Sketchfab viewer initialized');
+                    updateStatus('Engine Ready', true);
+                },
+                error: function onError() {
+                    console.error('Sketchfab viewer failed to initialize');
+                }
+            });
+        }
+        
+        // Update engine simulation
+        async function updateEngine() {
+            const compressorPr = document.getElementById('compressor-pr').value;
+            const fuelFlow = document.getElementById('fuel-flow').value;
+            const airFlow = document.getElementById('air-flow').value;
+            
+            // Update value displays
+            document.getElementById('compressor-pr-value').textContent = `${compressorPr}:1`;
+            document.getElementById('fuel-flow-value').textContent = `${fuelFlow} kg/s`;
+            document.getElementById('air-flow-value').textContent = `${airFlow} kg/s`;
+            
+            try {
+                const response = await fetch('/api/simulate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        compressor_pr: parseFloat(compressorPr),
+                        fuel_flow: parseFloat(fuelFlow),
+                        air_flow: parseFloat(airFlow)
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    console.error('Simulation error:', data.error);
+                    return;
+                }
+                
+                // Update performance displays
+                document.getElementById('thrust-display').textContent = `${Math.round(data.thrust)} N`;
+                document.getElementById('efficiency-display').textContent = `${data.efficiency.toFixed(1)}%`;
+                document.getElementById('temp-display').textContent = `${Math.round(data.exhaust_temp)} K`;
+                document.getElementById('velocity-display').textContent = `${Math.round(data.exhaust_velocity)} m/s`;
+                document.getElementById('sfc-display').textContent = `${data.fuel_consumption.toFixed(6)}`;
+                
+                // Control 3D model based on simulation results
+                if (viewer) {
+                    controlEngineModel(data);
+                }
+                
+                updateStatus('Engine Running', true);
+                engineRunning = true;
+                
+            } catch (error) {
+                console.error('Error updating engine:', error);
+                updateStatus('Engine Error', false);
+            }
+        }
+        
+        // Control the 3D model based on engine parameters
+        function controlEngineModel(data) {
+            if (!viewer) return;
+            
+            const normalized = data.normalized;
+            
+            // Control animation speed based on thrust
+            const animationSpeed = 0.1 + (normalized.thrust_factor * 2.0);
+            
+            // You can expand this to control:
+            // - Animation speeds
+            // - Material properties
+            // - Lighting effects
+            // - Camera movements
+            
+            // Example: Control material emission based on temperature
+            const emissionIntensity = normalized.temp_factor * 2.0;
+            
+            console.log('Controlling model:', {
+                thrustFactor: normalized.thrust_factor,
+                tempFactor: normalized.temp_factor,
+                rpmFactor: normalized.rpm_factor,
+                animationSpeed: animationSpeed
+            });
+        }
+        
+        // Load preset configurations
+        async function loadPreset(presetName) {
+            try {
+                const response = await fetch(`/api/preset/${presetName}`);
+                const preset = await response.json();
+                
+                if (preset.error) {
+                    console.error('Preset error:', preset.error);
+                    return;
+                }
+                
+                // Update controls
+                document.getElementById('compressor-pr').value = preset.compressor_pr;
+                document.getElementById('fuel-flow').value = preset.fuel_flow;
+                document.getElementById('air-flow').value = preset.air_flow;
+                
+                // Update engine
+                await updateEngine();
+                
+            } catch (error) {
+                console.error('Error loading preset:', error);
+            }
+        }
+        
+        // Update status indicator
+        function updateStatus(text, running) {
+            document.getElementById('status-text').textContent = text;
+            const dot = document.getElementById('status-dot');
+            
+            if (running) {
+                dot.classList.add('running');
+            } else {
+                dot.classList.remove('running');
+            }
+        }
+        
+        // Initialize everything when page loads
+        window.addEventListener('load', function() {
+            initializeViewer();
+            updateEngine(); // Run initial simulation
+        });
+    </script>
+</body>
+</html>
