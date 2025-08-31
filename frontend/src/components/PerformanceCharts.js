@@ -12,10 +12,7 @@ import {
   Area,
   AreaChart,
   BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  Cell
+  Bar
 } from 'recharts';
 
 const ChartsContainer = styled.div`
@@ -88,13 +85,7 @@ const PerformanceCharts = ({ history, currentResults, loading }) => {
     time: new Date(point.timestamp).toLocaleTimeString()
   }));
 
-  // Current performance breakdown for pie chart
-  const performanceBreakdown = currentResults ? [
-    { name: 'Thrust', value: Math.round(currentResults.thrust), color: '#ff6b6b' },
-    { name: 'Temperature', value: Math.round(currentResults.exhaust_temperature - 273), color: '#feca57' },
-    { name: 'Efficiency', value: Math.round(currentResults.efficiency * 10), color: '#48dbfb' },
-    { name: 'Fuel Rate', value: Math.round(currentResults.fuel_consumption * 100000), color: '#ff9ff3' }
-  ] : [];
+  // Performance breakdown data removed as it was unused
 
   // Component comparison data
   const componentData = currentResults ? [

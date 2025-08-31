@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Interactive Jet Engine Simulator</title>
+    <title>🚀 Advanced Jet Engine Simulator</title>
     <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * {
             margin: 0;
@@ -13,42 +14,97 @@
         }
         
         body {
-            font-family: 'Segoe UI', Arial, sans-serif;
-            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            font-family: 'Segoe UI', 'Inter', Arial, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a, #1a1a2e, #16213e, #0f3460);
             color: white;
-            overflow-x: hidden;
+            overflow: hidden;
+            height: 100vh;
         }
         
-        .container {
+        .main-container {
             display: grid;
-            grid-template-columns: 1fr 400px;
+            grid-template-columns: 1fr 450px;
             height: 100vh;
             gap: 20px;
             padding: 20px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            height: calc(100vh - 40px);
+            overflow: hidden;
         }
         
         .viewer-container {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
             overflow: hidden;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             position: relative;
+            height: calc(60vh - 40px);
+            max-height: 400px;
+            min-height: 300px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
         }
         
         #sketchfab-viewer {
             width: 100%;
             height: 100%;
             border: none;
+            border-radius: 20px;
+        }
+        
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            height: calc(40vh - 60px);
+            max-height: 280px;
+            min-height: 200px;
+            overflow: hidden;
+        }
+        
+        .chart-panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            height: 100%;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .chart-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #00d4ff;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        
+        .chart-panel canvas {
+            flex: 1;
+            max-height: calc(100% - 40px);
+            width: 100% !important;
+            height: auto !important;
         }
         
         .controls-panel {
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
             padding: 25px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
         }
         
         .panel-header {
@@ -59,9 +115,65 @@
         .panel-header h1 {
             font-size: 1.8rem;
             margin-bottom: 5px;
-            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            background: linear-gradient(135deg, #00d4ff, #0099cc, #ff6b6b);
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+        
+        .panel-header p {
+            color: #b0b0b0;
+            font-size: 0.9rem;
+        }
+        
+        .tabs-container {
+            display: flex;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 4px;
+        }
+        
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #b0b0b0;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            font-size: 0.85rem;
+        }
+        
+        .tab-btn.active {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            color: white;
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .control-section {
+            margin-bottom: 25px;
+        }
+        
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #00d4ff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
         
         .control-group {
@@ -71,94 +183,184 @@
         .control-group label {
             display: block;
             margin-bottom: 8px;
-            font-weight: 600;
+            font-weight: 500;
             color: #e0e0e0;
+            font-size: 0.9rem;
+        }
+        
+        .slider-container {
+            position: relative;
+            margin-bottom: 10px;
         }
         
         .control-group input[type="range"] {
             width: 100%;
-            height: 6px;
-            border-radius: 3px;
-            background: rgba(255, 255, 255, 0.2);
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.1);
             outline: none;
-            margin-bottom: 8px;
+            -webkit-appearance: none;
+            appearance: none;
+            cursor: pointer;
         }
         
         .control-group input[type="range"]::-webkit-slider-thumb {
-            appearance: none;
-            width: 18px;
-            height: 18px;
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            background: linear-gradient(135deg, #ff6b6b, #feca57);
             cursor: pointer;
-            box-shadow: 0 2px 4px rgba(0, 212, 255, 0.3);
+            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4);
+            transition: all 0.2s ease;
+        }
+        
+        .control-group input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.6);
         }
         
         .value-display {
-            background: rgba(0, 0, 0, 0.3);
-            padding: 5px 10px;
-            border-radius: 5px;
-            font-family: 'Courier New', monospace;
-            color: #00d4ff;
-            text-align: center;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #b0b0b0;
+            margin-top: 5px;
         }
         
-        .preset-buttons {
+        .current-value {
+            background: rgba(0, 212, 255, 0.2);
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            color: #00d4ff;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        
+        .toggle-switch {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+        
+        .switch {
+            position: relative;
+            width: 50px;
+            height: 25px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .switch.active {
+            background: linear-gradient(135deg, #ff6b6b, #ff8e8e);
+        }
+        
+        .switch::before {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 21px;
+            height: 21px;
+            background: white;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+        
+        .switch.active::before {
+            transform: translateX(25px);
+        }
+        
+        .preset-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-bottom: 25px;
+            gap: 8px;
+            margin-bottom: 20px;
         }
         
         .preset-btn {
-            background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(0, 153, 204, 0.2));
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(0, 153, 204, 0.1));
             border: 1px solid rgba(0, 212, 255, 0.3);
             color: white;
-            padding: 10px;
-            border-radius: 8px;
+            padding: 10px 12px;
+            border-radius: 10px;
             cursor: pointer;
             transition: all 0.3s ease;
-            font-weight: 600;
+            font-weight: 500;
+            font-size: 0.85rem;
+            text-align: center;
         }
         
         .preset-btn:hover {
-            background: linear-gradient(135deg, rgba(0, 212, 255, 0.4), rgba(0, 153, 204, 0.4));
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.3), rgba(0, 153, 204, 0.3));
             transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 212, 255, 0.2);
+        }
+        
+        .preset-btn.military {
+            border-color: rgba(255, 107, 107, 0.5);
+            background: linear-gradient(135deg, rgba(255, 107, 107, 0.1), rgba(255, 142, 142, 0.1));
+        }
+        
+        .preset-btn.military:hover {
+            background: linear-gradient(135deg, rgba(255, 107, 107, 0.3), rgba(255, 142, 142, 0.3));
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.2);
         }
         
         .performance-display {
             background: rgba(0, 0, 0, 0.4);
-            border-radius: 10px;
-            padding: 15px;
+            border-radius: 15px;
+            padding: 20px;
             margin-top: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .perf-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
         }
         
         .perf-item {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
-            font-size: 0.9rem;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
         }
         
         .perf-label {
             color: #b0b0b0;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
         }
         
         .perf-value {
             color: #00d4ff;
-            font-weight: 600;
+            font-weight: 700;
+            font-size: 1.1rem;
+            font-family: 'Courier New', monospace;
         }
         
-        .status-indicator {
+        .status-overlay {
             position: absolute;
             top: 20px;
             left: 20px;
-            background: rgba(0, 0, 0, 0.7);
-            padding: 10px 15px;
-            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px 18px;
+            border-radius: 25px;
             display: flex;
             align-items: center;
             gap: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
         }
         
         .status-dot {
@@ -173,82 +375,348 @@
             background: #44ff44;
         }
         
+        .status-dot.warning {
+            background: #ffaa00;
+        }
+        
+        .performance-overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            min-width: 200px;
+        }
+        
+        .overlay-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+        
+        .overlay-label {
+            color: #b0b0b0;
+        }
+        
+        .overlay-value {
+            color: #00d4ff;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .warning-panel {
+            background: rgba(255, 170, 0, 0.1);
+            border: 1px solid rgba(255, 170, 0, 0.3);
+            border-radius: 10px;
+            padding: 12px;
+            margin-top: 15px;
+            display: none;
+        }
+        
+        .warning-panel.show {
+            display: block;
+        }
+        
+        .warning-title {
+            color: #ffaa00;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+        
+        .warning-text {
+            color: #ffcc66;
+            font-size: 0.8rem;
+        }
+        
         @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.5; }
-            100% { opacity: 1; }
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.1); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        
+        @keyframes glow {
+            0% { box-shadow: 0 0 5px rgba(0, 212, 255, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.8); }
+            100% { box-shadow: 0 0 5px rgba(0, 212, 255, 0.5); }
+        }
+        
+        .afterburner-active {
+            animation: glow 1s infinite;
+        }
+        
+        @media (max-width: 1200px) {
+            .main-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 60vh auto;
+            }
+            
+            .charts-container {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            
+            .perf-grid {
+                grid-template-columns: 1fr;
+            }
         }
         
         @media (max-width: 768px) {
-            .container {
+            .main-container {
+                padding: 10px;
+                gap: 10px;
+            }
+            
+            .preset-grid {
                 grid-template-columns: 1fr;
-                grid-template-rows: 60vh auto;
+            }
+            
+            .performance-overlay {
+                position: relative;
+                top: auto;
+                right: auto;
+                margin-top: 15px;
             }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="viewer-container">
-            <iframe id="sketchfab-viewer" src="" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"></iframe>
-            <div class="status-indicator">
-                <div class="status-dot" id="status-dot"></div>
-                <span id="status-text">Engine Off</span>
+    <div class="main-container">
+        <div class="left-panel">
+            <div class="viewer-container">
+                <iframe id="sketchfab-viewer" src="" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"></iframe>
+                <div class="status-overlay">
+                    <div class="status-dot" id="status-dot"></div>
+                    <span id="status-text">Engine Off</span>
+                </div>
+                <div class="performance-overlay">
+                    <div class="overlay-item">
+                        <span class="overlay-label">Thrust:</span>
+                        <span class="overlay-value" id="overlay-thrust">0 kN</span>
+                    </div>
+                    <div class="overlay-item">
+                        <span class="overlay-label">RPM:</span>
+                        <span class="overlay-value" id="overlay-rpm">0</span>
+                    </div>
+                    <div class="overlay-item">
+                        <span class="overlay-label">Temp:</span>
+                        <span class="overlay-value" id="overlay-temp">0°C</span>
+                    </div>
+                    <div class="overlay-item">
+                        <span class="overlay-label">Mach:</span>
+                        <span class="overlay-value" id="overlay-mach">0.00</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="charts-container">
+                <div class="chart-panel">
+                    <div class="chart-title">📈 Thrust History</div>
+                    <canvas id="thrustChart"></canvas>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-title">🌡️ Temperature Monitoring</div>
+                    <canvas id="tempChart"></canvas>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-title">⚡ Efficiency Tracking</div>
+                    <canvas id="efficiencyChart"></canvas>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-title">🔥 Component Status</div>
+                    <canvas id="componentChart"></canvas>
+                </div>
             </div>
         </div>
         
         <div class="controls-panel">
             <div class="panel-header">
-                <h1>🚀 Engine Controls</h1>
-                <p>Interactive Brayton Cycle Simulation</p>
+                <h1>🚀 Advanced Engine Controls</h1>
+                <p>Real-time Brayton Cycle Simulation</p>
             </div>
             
-            <div class="preset-buttons">
-                <button class="preset-btn" onclick="loadPreset('idle')">Idle</button>
-                <button class="preset-btn" onclick="loadPreset('cruise')">Cruise</button>
-                <button class="preset-btn" onclick="loadPreset('takeoff')">Takeoff</button>
-                <button class="preset-btn" onclick="loadPreset('afterburner')">Max Power</button>
+            <div class="tabs-container">
+                <button class="tab-btn active" onclick="switchTab('basic')">Basic</button>
+                <button class="tab-btn" onclick="switchTab('advanced')">Advanced</button>
+                <button class="tab-btn" onclick="switchTab('flight')">Flight</button>
             </div>
             
-            <div class="control-group">
-                <label for="compressor-pr">Compressor Pressure Ratio</label>
-                <input type="range" id="compressor-pr" min="4" max="30" value="12" step="0.5" oninput="updateEngine()">
-                <div class="value-display" id="compressor-pr-value">12.0:1</div>
+            <!-- Basic Controls Tab -->
+            <div id="basic-tab" class="tab-content active">
+                <div class="control-section">
+                    <div class="section-title">🎯 Quick Presets</div>
+                    <div class="preset-grid">
+                        <button class="preset-btn" onclick="loadPreset('idle')">🔵 Idle</button>
+                        <button class="preset-btn" onclick="loadPreset('cruise')">✈️ Cruise</button>
+                        <button class="preset-btn" onclick="loadPreset('takeoff')">🚀 Takeoff</button>
+                        <button class="preset-btn military" onclick="loadPreset('afterburner')">🔥 Military</button>
+                        <button class="preset-btn" onclick="loadPreset('supercruise')">⚡ Supercruise</button>
+                        <button class="preset-btn military" onclick="loadPreset('combat')">💥 Combat</button>
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <div class="section-title">🔄 Engine RPM</div>
+                    <div class="control-group">
+                        <div class="slider-container">
+                            <input type="range" id="rpm" min="1000" max="15000" value="8000" step="100" oninput="updateEngine()">
+                            <div class="value-display">
+                                <span>1,000</span>
+                                <span class="current-value" id="rpm-value">8,000 RPM</span>
+                                <span>15,000</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <div class="section-title">⛽ Fuel-Air Ratio</div>
+                    <div class="control-group">
+                        <div class="slider-container">
+                            <input type="range" id="fuel-air-ratio" min="0.01" max="0.08" value="0.03" step="0.001" oninput="updateEngine()">
+                            <div class="value-display">
+                                <span>0.01</span>
+                                <span class="current-value" id="fuel-air-value">0.030</span>
+                                <span>0.08</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <div class="section-title">🔥 Afterburner</div>
+                    <div class="toggle-switch">
+                        <label>Afterburner Mode</label>
+                        <div class="switch" id="afterburner-switch" onclick="toggleAfterburner()"></div>
+                    </div>
+                    <div id="afterburner-controls" style="display: none;">
+                        <div class="control-group">
+                            <label>Afterburner Fuel Flow</label>
+                            <div class="slider-container">
+                                <input type="range" id="afterburner-fuel" min="0.5" max="6.0" value="2.0" step="0.1" oninput="updateEngine()">
+                                <div class="value-display">
+                                    <span>0.5 kg/s</span>
+                                    <span class="current-value" id="afterburner-fuel-value">2.0 kg/s</span>
+                                    <span>6.0 kg/s</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
             
-            <div class="control-group">
-                <label for="fuel-flow">Fuel Flow Rate (kg/s)</label>
-                <input type="range" id="fuel-flow" min="0.1" max="8" value="1.5" step="0.1" oninput="updateEngine()">
-                <div class="value-display" id="fuel-flow-value">1.5 kg/s</div>
+            <!-- Advanced Controls Tab -->
+            <div id="advanced-tab" class="tab-content">
+                <div class="control-section">
+                    <div class="section-title">🔧 Engine Parameters</div>
+                    <div class="control-group">
+                        <label>Compressor Pressure Ratio</label>
+                        <div class="slider-container">
+                            <input type="range" id="compressor-pr" min="4" max="35" value="12" step="0.5" oninput="updateEngine()">
+                            <div class="value-display">
+                                <span>4:1</span>
+                                <span class="current-value" id="compressor-pr-value">12.0:1</span>
+                                <span>35:1</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Fuel Flow Rate</label>
+                        <div class="slider-container">
+                            <input type="range" id="fuel-flow" min="0.1" max="8" value="1.5" step="0.1" oninput="updateEngine()">
+                            <div class="value-display">
+                                <span>0.1 kg/s</span>
+                                <span class="current-value" id="fuel-flow-value">1.5 kg/s</span>
+                                <span>8.0 kg/s</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Air Flow Rate</label>
+                        <div class="slider-container">
+                            <input type="range" id="air-flow" min="10" max="200" value="50" step="5" oninput="updateEngine()">
+                            <div class="value-display">
+                                <span>10 kg/s</span>
+                                <span class="current-value" id="air-flow-value">50 kg/s</span>
+                                <span>200 kg/s</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
             
-            <div class="control-group">
-                <label for="air-flow">Air Flow Rate (kg/s)</label>
-                <input type="range" id="air-flow" min="10" max="150" value="50" step="5" oninput="updateEngine()">
-                <div class="value-display" id="air-flow-value">50 kg/s</div>
+            <!-- Flight Controls Tab -->
+            <div id="flight-tab" class="tab-content">
+                <div class="control-section">
+                    <div class="section-title">🌄 Flight Conditions</div>
+                    <div class="control-group">
+                        <label>Altitude</label>
+                        <div class="slider-container">
+                            <input type="range" id="altitude" min="0" max="25000" value="0" step="100" oninput="updateEngine()">
+                            <div class="value-display">
+                                <span>Sea Level</span>
+                                <span class="current-value" id="altitude-value">0 m</span>
+                                <span>25 km</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Windspeed / Airspeed</label>
+                        <div class="slider-container">
+                            <input type="range" id="windspeed" min="0" max="1000" value="0" step="10" oninput="updateEngine()">
+                            <div class="value-display">
+                                <span>0 m/s</span>
+                                <span class="current-value" id="windspeed-value">0 m/s</span>
+                                <span>1,000 m/s</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Mach Number</label>
+                        <div class="slider-container">
+                            <input type="range" id="mach" min="0" max="3.0" value="0" step="0.1" oninput="updateEngine()">
+                            <div class="value-display">
+                                <span>0.0</span>
+                                <span class="current-value" id="mach-value">0.0</span>
+                                <span>3.0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
             
             <div class="performance-display">
-                <h3 style="margin-bottom: 15px; color: #00d4ff;">Performance Data</h3>
-                <div class="perf-item">
-                    <span class="perf-label">Thrust:</span>
-                    <span class="perf-value" id="thrust-display">0 N</span>
+                <div class="section-title">📊 Performance Metrics</div>
+                <div class="perf-grid">
+                    <div class="perf-item">
+                        <div class="perf-label">Thrust</div>
+                        <div class="perf-value" id="thrust-display">0 kN</div>
+                    </div>
+                    <div class="perf-item">
+                        <div class="perf-label">Efficiency</div>
+                        <div class="perf-value" id="efficiency-display">0%</div>
+                    </div>
+                    <div class="perf-item">
+                        <div class="perf-label">Exhaust Temp</div>
+                        <div class="perf-value" id="temp-display">0°C</div>
+                    </div>
+                    <div class="perf-item">
+                        <div class="perf-label">Fuel Rate</div>
+                        <div class="perf-value" id="fuel-rate-display">0 kg/s</div>
+                    </div>
                 </div>
-                <div class="perf-item">
-                    <span class="perf-label">Efficiency:</span>
-                    <span class="perf-value" id="efficiency-display">0%</span>
-                </div>
-                <div class="perf-item">
-                    <span class="perf-label">Exhaust Temp:</span>
-                    <span class="perf-value" id="temp-display">0 K</span>
-                </div>
-                <div class="perf-item">
-                    <span class="perf-label">Exhaust Velocity:</span>
-                    <span class="perf-value" id="velocity-display">0 m/s</span>
-                </div>
-                <div class="perf-item">
-                    <span class="perf-label">Fuel Consumption:</span>
-                    <span class="perf-value" id="sfc-display">0 kg/s/N</span>
+                
+                <div class="warning-panel" id="warning-panel">
+                    <div class="warning-title">⚠️ Engine Warning</div>
+                    <div class="warning-text" id="warning-text">High temperature detected</div>
                 </div>
             </div>
         </div>
@@ -257,13 +725,32 @@
     <script>
         let viewer = null;
         let engineRunning = false;
+        let afterburnerActive = false;
+        let currentData = {};
+        
+        // Chart instances
+        let thrustChart, tempChart, efficiencyChart, componentChart;
+        let chartData = {
+            thrust: [],
+            temperature: [],
+            efficiency: [],
+            time: []
+        };
+        
+        // Initialize everything
+        window.addEventListener('load', function() {
+            initializeViewer();
+            initializeCharts();
+            updateEngine();
+            setInterval(updateCharts, 1000); // Update charts every second
+        });
         
         // Initialize Sketchfab viewer
         function initializeViewer() {
             const iframe = document.getElementById('sketchfab-viewer');
-            const uid = 'ea66c2db873d4182b116529697d18571'; // The jet engine model ID
+            const uid = 'ea66c2db873d4182b116529697d18571';
             
-            iframe.src = `https://sketchfab.com/models/${uid}/embed?autostart=1&ui_controls=0&ui_infos=0&ui_inspector=0&ui_stop=0&ui_watermark=0&ui_ar=0&ui_help=0&ui_settings=0&ui_vr=0&ui_fullscreen=0&ui_annotations=0`;
+            iframe.src = `https://sketchfab.com/models/${uid}/embed?autostart=1&ui_controls=1&ui_infos=0&ui_inspector=0&ui_stop=0&ui_watermark=0&ui_ar=0&ui_help=0&ui_settings=0&ui_vr=0&ui_fullscreen=1&ui_annotations=0`;
             
             const client = new Sketchfab(iframe);
             
@@ -276,20 +763,196 @@
                 },
                 error: function onError() {
                     console.error('Sketchfab viewer failed to initialize');
+                    updateStatus('Viewer Error', false);
                 }
             });
         }
         
+        // Initialize charts
+        function initializeCharts() {
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { display: false },
+                    y: { display: false }
+                },
+                plugins: {
+                    legend: { display: false }
+                },
+                elements: {
+                    point: { radius: 0 }
+                }
+            };
+            
+            // Thrust Chart
+            thrustChart = new Chart(document.getElementById('thrustChart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        borderColor: '#00d4ff',
+                        backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: chartOptions
+            });
+            
+            // Temperature Chart
+            tempChart = new Chart(document.getElementById('tempChart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        borderColor: '#ff6b6b',
+                        backgroundColor: 'rgba(255, 107, 107, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: chartOptions
+            });
+            
+            // Efficiency Chart
+            efficiencyChart = new Chart(document.getElementById('efficiencyChart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        borderColor: '#feca57',
+                        backgroundColor: 'rgba(254, 202, 87, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: chartOptions
+            });
+            
+            // Component Chart (Bar chart)
+            componentChart = new Chart(document.getElementById('componentChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['Comp', 'Comb', 'Turb', 'Nozz'],
+                    datasets: [{
+                        data: [0, 0, 0, 0],
+                        backgroundColor: ['#00d4ff', '#ff6b6b', '#feca57', '#48dbfb']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: false },
+                        y: { display: false }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+        
+        // Update charts with new data
+        function updateCharts() {
+            if (!currentData.thrust) return;
+            
+            const now = new Date().toLocaleTimeString();
+            
+            // Keep only last 20 data points
+            if (chartData.time.length >= 20) {
+                chartData.time.shift();
+                chartData.thrust.shift();
+                chartData.temperature.shift();
+                chartData.efficiency.shift();
+            }
+            
+            chartData.time.push(now);
+            chartData.thrust.push(currentData.thrust / 1000); // Convert to kN
+            chartData.temperature.push(currentData.exhaust_temp - 273.15); // Convert to Celsius
+            chartData.efficiency.push(currentData.efficiency);
+            
+            // Update thrust chart
+            thrustChart.data.labels = chartData.time;
+            thrustChart.data.datasets[0].data = chartData.thrust;
+            thrustChart.update('none');
+            
+            // Update temperature chart
+            tempChart.data.labels = chartData.time;
+            tempChart.data.datasets[0].data = chartData.temperature;
+            tempChart.update('none');
+            
+            // Update efficiency chart
+            efficiencyChart.data.labels = chartData.time;
+            efficiencyChart.data.datasets[0].data = chartData.efficiency;
+            efficiencyChart.update('none');
+            
+            // Update component chart with random component temperatures
+            const baseTemp = currentData.exhaust_temp - 273.15;
+            componentChart.data.datasets[0].data = [
+                baseTemp * 0.6,  // Compressor
+                baseTemp * 1.2,  // Combustor
+                baseTemp * 0.9,  // Turbine
+                baseTemp * 0.8   // Nozzle
+            ];
+            componentChart.update('none');
+        }
+        
+        // Switch tabs
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tabName + '-tab').classList.add('active');
+            event.target.classList.add('active');
+        }
+        
+        // Toggle afterburner
+        function toggleAfterburner() {
+            afterburnerActive = !afterburnerActive;
+            const switchEl = document.getElementById('afterburner-switch');
+            const controlsEl = document.getElementById('afterburner-controls');
+            
+            if (afterburnerActive) {
+                switchEl.classList.add('active');
+                controlsEl.style.display = 'block';
+                document.querySelector('.controls-panel').classList.add('afterburner-active');
+            } else {
+                switchEl.classList.remove('active');
+                controlsEl.style.display = 'none';
+                document.querySelector('.controls-panel').classList.remove('afterburner-active');
+            }
+            
+            updateEngine();
+        }
+        
         // Update engine simulation
         async function updateEngine() {
+            // Get all parameter values
+            const rpm = document.getElementById('rpm').value;
+            const fuelAirRatio = document.getElementById('fuel-air-ratio').value;
+            const altitude = document.getElementById('altitude').value;
+            const windspeed = document.getElementById('windspeed').value;
+            const mach = document.getElementById('mach').value;
+            const afterburnerFuel = document.getElementById('afterburner-fuel').value;
+            
+            // Advanced parameters
             const compressorPr = document.getElementById('compressor-pr').value;
             const fuelFlow = document.getElementById('fuel-flow').value;
             const airFlow = document.getElementById('air-flow').value;
             
-            // Update value displays
-            document.getElementById('compressor-pr-value').textContent = `${compressorPr}:1`;
-            document.getElementById('fuel-flow-value').textContent = `${fuelFlow} kg/s`;
-            document.getElementById('air-flow-value').textContent = `${airFlow} kg/s`;
+            // Update all value displays
+            updateValueDisplays();
             
             try {
                 const response = await fetch('/api/simulate', {
@@ -298,6 +961,13 @@
                         'Content-Type': 'application/json',
                     },
                     body: JSON.stringify({
+                        rpm: parseFloat(rpm),
+                        fuel_air_ratio: parseFloat(fuelAirRatio),
+                        altitude: parseFloat(altitude),
+                        windspeed: parseFloat(windspeed),
+                        mach: parseFloat(mach),
+                        afterburner_mode: afterburnerActive,
+                        afterburner_fuel: parseFloat(afterburnerFuel),
                         compressor_pr: parseFloat(compressorPr),
                         fuel_flow: parseFloat(fuelFlow),
                         air_flow: parseFloat(airFlow)
@@ -308,17 +978,15 @@
                 
                 if (data.error) {
                     console.error('Simulation error:', data.error);
+                    updateStatus('Simulation Error', false);
                     return;
                 }
                 
-                // Update performance displays
-                document.getElementById('thrust-display').textContent = `${Math.round(data.thrust)} N`;
-                document.getElementById('efficiency-display').textContent = `${data.efficiency.toFixed(1)}%`;
-                document.getElementById('temp-display').textContent = `${Math.round(data.exhaust_temp)} K`;
-                document.getElementById('velocity-display').textContent = `${Math.round(data.exhaust_velocity)} m/s`;
-                document.getElementById('sfc-display').textContent = `${data.fuel_consumption.toFixed(6)}`;
+                currentData = data;
+                updatePerformanceDisplays(data);
+                updateOverlayDisplays(data);
+                checkWarnings(data);
                 
-                // Control 3D model based on simulation results
                 if (viewer) {
                     controlEngineModel(data);
                 }
@@ -328,33 +996,78 @@
                 
             } catch (error) {
                 console.error('Error updating engine:', error);
-                updateStatus('Engine Error', false);
+                updateStatus('Connection Error', false);
             }
         }
         
-        // Control the 3D model based on engine parameters
+        // Update all value displays
+        function updateValueDisplays() {
+            document.getElementById('rpm-value').textContent = document.getElementById('rpm').value + ' RPM';
+            document.getElementById('fuel-air-value').textContent = parseFloat(document.getElementById('fuel-air-ratio').value).toFixed(3);
+            document.getElementById('altitude-value').textContent = parseInt(document.getElementById('altitude').value).toLocaleString() + ' m';
+            document.getElementById('windspeed-value').textContent = document.getElementById('windspeed').value + ' m/s';
+            document.getElementById('mach-value').textContent = parseFloat(document.getElementById('mach').value).toFixed(1);
+            document.getElementById('afterburner-fuel-value').textContent = parseFloat(document.getElementById('afterburner-fuel').value).toFixed(1) + ' kg/s';
+            document.getElementById('compressor-pr-value').textContent = parseFloat(document.getElementById('compressor-pr').value).toFixed(1) + ':1';
+            document.getElementById('fuel-flow-value').textContent = parseFloat(document.getElementById('fuel-flow').value).toFixed(1) + ' kg/s';
+            document.getElementById('air-flow-value').textContent = document.getElementById('air-flow').value + ' kg/s';
+        }
+        
+        // Update performance displays
+        function updatePerformanceDisplays(data) {
+            document.getElementById('thrust-display').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
+            document.getElementById('efficiency-display').textContent = data.efficiency.toFixed(1) + '%';
+            document.getElementById('temp-display').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
+            document.getElementById('fuel-rate-display').textContent = data.fuel_consumption.toFixed(3) + ' kg/s';
+        }
+        
+        // Update overlay displays
+        function updateOverlayDisplays(data) {
+            document.getElementById('overlay-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
+            document.getElementById('overlay-rpm').textContent = document.getElementById('rpm').value;
+            document.getElementById('overlay-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
+            document.getElementById('overlay-mach').textContent = (data.mach_number || 0).toFixed(2);
+        }
+        
+        // Check for warnings
+        function checkWarnings(data) {
+            const warningPanel = document.getElementById('warning-panel');
+            const warningText = document.getElementById('warning-text');
+            
+            let warnings = [];
+            
+            if (data.exhaust_temp > 1800) {
+                warnings.push('Extreme exhaust temperature detected');
+            }
+            if (data.thrust > 100000) {
+                warnings.push('Maximum thrust exceeded');
+            }
+            if (afterburnerActive && data.fuel_consumption > 5) {
+                warnings.push('High fuel consumption in afterburner mode');
+            }
+            
+            if (warnings.length > 0) {
+                warningPanel.classList.add('show');
+                warningText.textContent = warnings[0];
+                updateStatus('Engine Warning', 'warning');
+            } else {
+                warningPanel.classList.remove('show');
+            }
+        }
+        
+        // Control 3D model
         function controlEngineModel(data) {
             if (!viewer) return;
             
-            const normalized = data.normalized;
-            
-            // Control animation speed based on thrust
-            const animationSpeed = 0.1 + (normalized.thrust_factor * 2.0);
-            
-            // You can expand this to control:
-            // - Animation speeds
-            // - Material properties
-            // - Lighting effects
-            // - Camera movements
-            
-            // Example: Control material emission based on temperature
-            const emissionIntensity = normalized.temp_factor * 2.0;
+            const rpm = parseInt(document.getElementById('rpm').value);
+            const thrustFactor = Math.min(1, data.thrust / 100000);
+            const tempFactor = Math.min(1, (data.exhaust_temp - 273.15) / 2000);
             
             console.log('Controlling model:', {
-                thrustFactor: normalized.thrust_factor,
-                tempFactor: normalized.temp_factor,
-                rpmFactor: normalized.rpm_factor,
-                animationSpeed: animationSpeed
+                rpm: rpm,
+                thrustFactor: thrustFactor,
+                tempFactor: tempFactor,
+                afterburner: afterburnerActive
             });
         }
         
@@ -369,12 +1082,24 @@
                     return;
                 }
                 
-                // Update controls
-                document.getElementById('compressor-pr').value = preset.compressor_pr;
-                document.getElementById('fuel-flow').value = preset.fuel_flow;
-                document.getElementById('air-flow').value = preset.air_flow;
+                // Update controls based on preset
+                if (preset.rpm) document.getElementById('rpm').value = preset.rpm;
+                if (preset.fuel_air_ratio) document.getElementById('fuel-air-ratio').value = preset.fuel_air_ratio;
+                if (preset.altitude) document.getElementById('altitude').value = preset.altitude;
+                if (preset.windspeed) document.getElementById('windspeed').value = preset.windspeed;
+                if (preset.mach) document.getElementById('mach').value = preset.mach;
+                if (preset.afterburner_fuel) document.getElementById('afterburner-fuel').value = preset.afterburner_fuel;
+                if (preset.compressor_pr) document.getElementById('compressor-pr').value = preset.compressor_pr;
+                if (preset.fuel_flow) document.getElementById('fuel-flow').value = preset.fuel_flow;
+                if (preset.air_flow) document.getElementById('air-flow').value = preset.air_flow;
                 
-                // Update engine
+                // Handle afterburner mode
+                if (preset.afterburner_mode !== undefined) {
+                    if (preset.afterburner_mode !== afterburnerActive) {
+                        toggleAfterburner();
+                    }
+                }
+                
                 await updateEngine();
                 
             } catch (error) {
@@ -383,22 +1108,18 @@
         }
         
         // Update status indicator
-        function updateStatus(text, running) {
+        function updateStatus(text, status) {
             document.getElementById('status-text').textContent = text;
             const dot = document.getElementById('status-dot');
             
-            if (running) {
+            dot.classList.remove('running', 'warning');
+            
+            if (status === true || status === 'running') {
                 dot.classList.add('running');
-            } else {
-                dot.classList.remove('running');
+            } else if (status === 'warning') {
+                dot.classList.add('warning');
             }
         }
-        
-        // Initialize everything when page loads
-        window.addEventListener('load', function() {
-            initializeViewer();
-            updateEngine(); // Run initial simulation
-        });
     </script>
 </body>
 </html>

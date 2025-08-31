@@ -23,16 +23,37 @@ def simulate():
     try:
         data = request.json
         
-        # Extract parameters from request
+        # Extract all possible parameters from request
+        # Basic parameters
+        rpm = data.get('rpm', 8000)
+        fuel_air_ratio = data.get('fuel_air_ratio', 0.03)
+        
+        # Advanced engine parameters
         compressor_pr = data.get('compressor_pr', 12.0)
         fuel_flow = data.get('fuel_flow', 1.5)
         air_flow = data.get('air_flow', 50.0)
         
-        # New enhanced parameters
+        # Flight condition parameters
         altitude = data.get('altitude', 0.0)
+        windspeed = data.get('windspeed', 0.0)
         mach = data.get('mach', 0.0)
+        
+        # Afterburner parameters
         afterburner_mode = data.get('afterburner_mode', False)
         afterburner_fuel = data.get('afterburner_fuel', 2.0)
+        
+        # Convert RPM and fuel-air ratio to traditional parameters if needed
+        if 'rpm' in data or 'fuel_air_ratio' in data:
+            # Map RPM to compressor pressure ratio (1000-15000 RPM -> 4-35:1)
+            compressor_pr = 4 + (rpm - 1000) * (35 - 4) / (15000 - 1000)
+            
+            # Map fuel-air ratio to fuel flow (approximate)
+            fuel_flow = fuel_air_ratio * air_flow * 15  # Rough approximation
+        
+        # Use windspeed if mach not provided
+        if windspeed > 0 and mach == 0:
+            # Approximate Mach number from windspeed (assuming sea level)
+            mach = windspeed / 343  # Speed of sound at sea level
         
         # Run enhanced simulation
         results = simulate_engine(
@@ -68,58 +89,112 @@ def get_preset(preset_name):
     """Get predefined engine configurations."""
     presets = {
         'idle': {
+            'rpm': 2000,
+            'fuel_air_ratio': 0.015,
             'compressor_pr': 6.0,
             'fuel_flow': 0.5,
             'air_flow': 30.0,
             'altitude': 0.0,
+            'windspeed': 0.0,
             'mach': 0.0,
             'afterburner_mode': False,
             'afterburner_fuel': 1.0
         },
         'cruise': {
+            'rpm': 8000,
+            'fuel_air_ratio': 0.030,
             'compressor_pr': 12.0,
             'fuel_flow': 1.5,
             'air_flow': 50.0,
             'altitude': 11000.0,
+            'windspeed': 250.0,
             'mach': 0.8,
             'afterburner_mode': False,
             'afterburner_fuel': 2.0
         },
         'takeoff': {
+            'rpm': 12000,
+            'fuel_air_ratio': 0.050,
             'compressor_pr': 18.0,
             'fuel_flow': 3.0,
             'air_flow': 80.0,
             'altitude': 0.0,
+            'windspeed': 80.0,
             'mach': 0.2,
             'afterburner_mode': False,
             'afterburner_fuel': 2.5
         },
         'afterburner': {
+            'rpm': 14000,
+            'fuel_air_ratio': 0.065,
             'compressor_pr': 25.0,
             'fuel_flow': 4.0,
             'air_flow': 100.0,
             'altitude': 10000.0,
+            'windspeed': 500.0,
             'mach': 1.5,
             'afterburner_mode': True,
             'afterburner_fuel': 3.0
         },
         'supercruise': {
+            'rpm': 11000,
+            'fuel_air_ratio': 0.040,
             'compressor_pr': 20.0,
             'fuel_flow': 2.0,
             'air_flow': 70.0,
             'altitude': 15000.0,
+            'windspeed': 400.0,
             'mach': 1.2,
             'afterburner_mode': False,
             'afterburner_fuel': 2.0
         },
         'combat': {
+            'rpm': 15000,
+            'fuel_air_ratio': 0.075,
             'compressor_pr': 28.0,
             'fuel_flow': 4.5,
             'air_flow': 120.0,
             'altitude': 8000.0,
+            'windspeed': 600.0,
             'mach': 1.8,
             'afterburner_mode': True,
             'afterburner_fuel': 4.0
+        },
+        'military': {
+            'rpm': 13500,
+            'fuel_air_ratio': 0.060,
+            'compressor_pr': 22.0,
+            'fuel_flow': 3.5,
+            'air_flow': 90.0,
+            'altitude': 5000.0,
+            'windspeed': 350.0,
+            'mach': 1.0,
+            'afterburner_mode': True,
+            'afterburner_fuel': 3.5
+        },
+        'economy': {
+            'rpm': 6000,
+            'fuel_air_ratio': 0.025,
+            'compressor_pr': 10.0,
+            'fuel_flow': 1.0,
+            'air_flow': 40.0,
+            'altitude': 12000.0,
+            'windspeed': 200.0,
+            'mach': 0.6,
+            'afterburner_mode': False,
+            'afterburner_fuel': 1.5
+        },
+        'test': {
+            'rpm': 5000,
+            'fuel_air_ratio': 0.020,
+            'compressor_pr': 8.0,
+            'fuel_flow': 0.8,
+            'air_flow': 35.0,
+            'altitude': 0.0,
+            'windspeed': 0.0,
+            'mach': 0.0,
+            'afterburner_mode': False,
+            'afterburner_fuel': 1.0
         }
     }
     
@@ -129,4 +204,8 @@ def get_preset(preset_name):
         return jsonify({'error': 'Preset not found'}), 404
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    print("🚀 Starting Jet Engine Simulator Web Interface...")
+    print("📡 Server will be available at: http://localhost:5001")
+    print("🎮 Use the controls to adjust engine parameters in real-time!")
+    print("=" * 60)
+    app.run(debug=True, host='0.0.0.0', port=5001)

@@ -120,7 +120,7 @@ function App() {
   // Initial simulation on mount
   useEffect(() => {
     runSimulation(parameters);
-  }, []); // Run once on mount
+  }, [runSimulation, parameters]); // Include dependencies
 
   const handleParameterChange = (name, value) => {
     setParameters(prev => ({
