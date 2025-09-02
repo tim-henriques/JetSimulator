@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🚀 Advanced Jet Engine Simulator</title>
-    <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * {
@@ -52,11 +52,76 @@
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
         }
         
-        #sketchfab-viewer {
+        .engine-cross-section {
             width: 100%;
             height: 100%;
-            border: none;
-            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        
+        .section-header {
+            text-align: center;
+            padding: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .section-header h3 {
+            color: #00d4ff;
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin: 0;
+        }
+        
+        .engine-diagram {
+            flex: 1;
+            width: 100%;
+            height: auto;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            margin: 10px;
+        }
+        
+        .flow-legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 10px;
+            font-size: 0.8rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+        }
+        
+        /* Engine animations */
+        @keyframes flowAnimation {
+            0% { stroke-dashoffset: 0; }
+            100% { stroke-dashoffset: 30; }
+        }
+        
+        @keyframes flameFlicker {
+            0% { opacity: 0.6; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.1); }
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Make engine components respond to hover */
+        .engine-diagram g:hover {
+            filter: brightness(1.2);
+            transition: filter 0.3s ease;
         }
         
         .charts-container {
@@ -488,7 +553,144 @@
     <div class="main-container">
         <div class="left-panel">
             <div class="viewer-container">
-                <iframe id="sketchfab-viewer" src="" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"></iframe>
+                <div class="engine-cross-section">
+                    <div class="section-header">
+                        <h3>🛩️ Turbojet Engine Cross-Section</h3>
+                    </div>
+                    <svg id="engineSvg" viewBox="0 0 1000 300" class="engine-diagram">
+                        <!-- Intake -->
+                        <g id="intake">
+                            <path d="M 50 120 L 150 100 L 150 200 L 50 180 Z" fill="#2a3b5c" stroke="#4a90e2" stroke-width="2"/>
+                            <text x="100" y="90" text-anchor="middle" fill="#4a90e2" font-size="12">INTAKE</text>
+                            <text x="100" y="240" text-anchor="middle" fill="#fff" font-size="10">Station 0</text>
+                        </g>
+                        
+                        <!-- Compressor -->
+                        <g id="compressor">
+                            <path d="M 150 100 L 300 80 L 300 220 L 150 200 Z" fill="#3a4b6c" stroke="#4a90e2" stroke-width="2"/>
+                            <!-- Compressor blades -->
+                            <g id="compressor-blades">
+                                <line x1="170" y1="100" x2="170" y2="200" stroke="#6ab7ff" stroke-width="3" opacity="0.8"/>
+                                <line x1="190" y1="85" x2="190" y2="215" stroke="#6ab7ff" stroke-width="3" opacity="0.8"/>
+                                <line x1="210" y1="82" x2="210" y2="218" stroke="#6ab7ff" stroke-width="3" opacity="0.8"/>
+                                <line x1="230" y1="81" x2="230" y2="219" stroke="#6ab7ff" stroke-width="3" opacity="0.8"/>
+                                <line x1="250" y1="80" x2="250" y2="220" stroke="#6ab7ff" stroke-width="3" opacity="0.8"/>
+                                <line x1="270" y1="80" x2="270" y2="220" stroke="#6ab7ff" stroke-width="3" opacity="0.8"/>
+                                <line x1="290" y1="80" x2="290" y2="220" stroke="#6ab7ff" stroke-width="3" opacity="0.8"/>
+                            </g>
+                            <text x="225" y="70" text-anchor="middle" fill="#4a90e2" font-size="12">COMPRESSOR</text>
+                            <text x="225" y="240" text-anchor="middle" fill="#fff" font-size="10">Station 2</text>
+                        </g>
+                        
+                        <!-- Combustor -->
+                        <g id="combustor">
+                            <path d="M 300 80 L 500 85 L 500 215 L 300 220 Z" fill="#4a2c2a" stroke="#ff6600" stroke-width="2"/>
+                            <!-- Fuel injectors -->
+                            <circle cx="320" cy="100" r="3" fill="#ff6600"/>
+                            <circle cx="340" cy="100" r="3" fill="#ff6600"/>
+                            <circle cx="360" cy="100" r="3" fill="#ff6600"/>
+                            <circle cx="380" cy="100" r="3" fill="#ff6600"/>
+                            <circle cx="400" cy="100" r="3" fill="#ff6600"/>
+                            <circle cx="420" cy="100" r="3" fill="#ff6600"/>
+                            <circle cx="440" cy="100" r="3" fill="#ff6600"/>
+                            <circle cx="460" cy="100" r="3" fill="#ff6600"/>
+                            <circle cx="480" cy="100" r="3" fill="#ff6600"/>
+                            <!-- Flame -->
+                            <g id="flame" opacity="0">
+                                <ellipse cx="400" cy="150" rx="80" ry="30" fill="url(#flameGradient)" opacity="0.8"/>
+                            </g>
+                            <text x="400" y="70" text-anchor="middle" fill="#ff6600" font-size="12">COMBUSTOR</text>
+                            <text x="400" y="240" text-anchor="middle" fill="#fff" font-size="10">Station 3</text>
+                        </g>
+                        
+                        <!-- Turbine -->
+                        <g id="turbine">
+                            <path d="M 500 85 L 650 90 L 650 210 L 500 215 Z" fill="#5a3a3a" stroke="#ff9900" stroke-width="2"/>
+                            <!-- Turbine blades -->
+                            <g id="turbine-blades">
+                                <line x1="520" y1="90" x2="520" y2="210" stroke="#ffaa33" stroke-width="3" opacity="0.8"/>
+                                <line x1="540" y1="88" x2="540" y2="212" stroke="#ffaa33" stroke-width="3" opacity="0.8"/>
+                                <line x1="560" y1="89" x2="560" y2="211" stroke="#ffaa33" stroke-width="3" opacity="0.8"/>
+                                <line x1="580" y1="89" x2="580" y2="211" stroke="#ffaa33" stroke-width="3" opacity="0.8"/>
+                                <line x1="600" y1="89" x2="600" y2="211" stroke="#ffaa33" stroke-width="3" opacity="0.8"/>
+                                <line x1="620" y1="90" x2="620" y2="210" stroke="#ffaa33" stroke-width="3" opacity="0.8"/>
+                            </g>
+                            <text x="575" y="70" text-anchor="middle" fill="#ff9900" font-size="12">TURBINE</text>
+                            <text x="575" y="240" text-anchor="middle" fill="#fff" font-size="10">Station 4</text>
+                        </g>
+                        
+                        <!-- Nozzle -->
+                        <g id="nozzle">
+                            <path d="M 650 90 L 800 110 L 800 190 L 650 210 Z" fill="#2a3b5c" stroke="#4a90e2" stroke-width="2"/>
+                            <text x="725" y="80" text-anchor="middle" fill="#4a90e2" font-size="12">NOZZLE</text>
+                            <text x="725" y="240" text-anchor="middle" fill="#fff" font-size="10">Station 5</text>
+                        </g>
+                        
+                        <!-- Afterburner (hidden by default) -->
+                        <g id="afterburner" opacity="0">
+                            <path d="M 650 90 L 750 95 L 750 205 L 650 210 Z" fill="#6a1a1a" stroke="#ff3333" stroke-width="2"/>
+                            <text x="700" y="80" text-anchor="middle" fill="#ff3333" font-size="10">AFTERBURNER</text>
+                            <g id="ab-flame" opacity="0">
+                                <ellipse cx="700" cy="150" rx="40" ry="25" fill="url(#abFlameGradient)" opacity="0.9"/>
+                            </g>
+                        </g>
+                        
+                        <!-- Airflow arrows -->
+                        <g id="airflow">
+                            <!-- Main airflow path -->
+                            <path id="flow1" d="M 20 150 L 120 150" stroke="#0099ff" stroke-width="4" fill="none" marker-end="url(#arrowhead)"/>
+                            <path id="flow2" d="M 170 150 L 270 150" stroke="#0099ff" stroke-width="6" fill="none" marker-end="url(#arrowhead)"/>
+                            <path id="flow3" d="M 320 150 L 470 150" stroke="#ff9900" stroke-width="8" fill="none" marker-end="url(#arrowhead)"/>
+                            <path id="flow4" d="M 520 150 L 620 150" stroke="#ff6600" stroke-width="6" fill="none" marker-end="url(#arrowhead)"/>
+                            <path id="flow5" d="M 670 150 L 770 150" stroke="#ff3333" stroke-width="5" fill="none" marker-end="url(#arrowhead)"/>
+                            <path id="exhaust" d="M 810 150 L 900 150" stroke="#ff0066" stroke-width="8" fill="none" marker-end="url(#arrowhead)"/>
+                            
+                            <!-- Fuel injection -->
+                            <path id="fuel-flow" d="M 400 50 L 400 85" stroke="#ff6600" stroke-width="3" fill="none" marker-end="url(#arrowhead)"/>
+                            <text x="410" y="70" fill="#ff6600" font-size="10">FUEL</text>
+                        </g>
+                        
+                        <!-- Temperature indicators -->
+                        <g id="temp-indicators">
+                            <text x="100" y="270" text-anchor="middle" fill="#4a90e2" font-size="10" id="temp-0">288K</text>
+                            <text x="225" y="270" text-anchor="middle" fill="#6ab7ff" font-size="10" id="temp-2">400K</text>
+                            <text x="400" y="270" text-anchor="middle" fill="#ff6600" font-size="10" id="temp-3">1400K</text>
+                            <text x="575" y="270" text-anchor="middle" fill="#ff9900" font-size="10" id="temp-4">900K</text>
+                            <text x="725" y="270" text-anchor="middle" fill="#ff3333" font-size="10" id="temp-5">600K</text>
+                        </g>
+                        
+                        <!-- Gradients and markers -->
+                        <defs>
+                            <linearGradient id="flameGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" style="stop-color:#ff6600;stop-opacity:0.3"/>
+                                <stop offset="50%" style="stop-color:#ff3300;stop-opacity:0.8"/>
+                                <stop offset="100%" style="stop-color:#ff0000;stop-opacity:0.6"/>
+                            </linearGradient>
+                            <linearGradient id="abFlameGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" style="stop-color:#ff3300;stop-opacity:0.4"/>
+                                <stop offset="50%" style="stop-color:#ff0000;stop-opacity:0.9"/>
+                                <stop offset="100%" style="stop-color:#ff0066;stop-opacity:0.7"/>
+                            </linearGradient>
+                            <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+                                <polygon points="0 0, 10 3.5, 0 7" fill="currentColor"/>
+                            </marker>
+                        </defs>
+                    </svg>
+                    <div class="flow-legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #0099ff;"></div>
+                            <span>Air Flow</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ff6600;"></div>
+                            <span>Fuel</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ff3333;"></div>
+                            <span>Hot Gas</span>
+                        </div>
+                    </div>
+                </div>
                 <div class="status-overlay">
                     <div class="status-dot" id="status-dot"></div>
                     <span id="status-text">Engine Off</span>
@@ -745,27 +947,141 @@
             setInterval(updateCharts, 1000); // Update charts every second
         });
         
-        // Initialize Sketchfab viewer
+        // Initialize Engine Cross-Section Visualization
         function initializeViewer() {
-            const iframe = document.getElementById('sketchfab-viewer');
-            const uid = 'ea66c2db873d4182b116529697d18571';
+            console.log('Engine cross-section visualization initialized');
+            updateStatus('Engine Ready', true);
+            animateEngine();
+        }
+        
+        // Animate engine components based on performance data
+        function animateEngine() {
+            // Get current engine data
+            const data = window.currentEngineData || {};
             
-            iframe.src = `https://sketchfab.com/models/${uid}/embed?autostart=1&ui_controls=1&ui_infos=0&ui_inspector=0&ui_stop=0&ui_watermark=0&ui_ar=0&ui_help=0&ui_settings=0&ui_vr=0&ui_fullscreen=1&ui_annotations=0`;
+            // Update temperature displays
+            updateTemperatureDisplays(data);
             
-            const client = new Sketchfab(iframe);
+            // Animate airflow based on mass flow
+            animateAirflow(data);
             
-            client.init(uid, {
-                success: function onSuccess(api) {
-                    viewer = api;
-                    viewer.start();
-                    console.log('Sketchfab viewer initialized');
-                    updateStatus('Engine Ready', true);
-                },
-                error: function onError() {
-                    console.error('Sketchfab viewer failed to initialize');
-                    updateStatus('Viewer Error', false);
+            // Show/hide afterburner
+            updateAfterburner(data);
+            
+            // Animate combustor flame
+            animateCombustor(data);
+            
+            // Animate compressor and turbine blades
+            animateRotatingComponents(data);
+        }
+        
+        function updateTemperatureDisplays(data) {
+            const temps = {
+                'temp-0': data.ambient_temp || 288,
+                'temp-2': data.compressor_exit_temp || 400,
+                'temp-3': data.combustor_exit_temp || 1400,
+                'temp-4': data.turbine_exit_temp || 900,
+                'temp-5': data.exhaust_temp || 600
+            };
+            
+            Object.entries(temps).forEach(([id, temp]) => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.textContent = Math.round(temp) + 'K';
+                    // Color based on temperature
+                    const color = getTemperatureColor(temp);
+                    element.style.fill = color;
                 }
             });
+        }
+        
+        function getTemperatureColor(temp) {
+            if (temp < 400) return '#4a90e2';      // Cold - blue
+            if (temp < 800) return '#6ab7ff';      // Warm - light blue
+            if (temp < 1200) return '#ff9900';     // Hot - orange
+            if (temp < 1600) return '#ff6600';     // Very hot - red-orange
+            return '#ff3333';                       // Extremely hot - red
+        }
+        
+        function animateAirflow(data) {
+            const airflow = data.corrected_air_flow || 50;
+            const fuelFlow = data.total_fuel_flow || 1.5;
+            
+            // Update arrow thickness based on flow rates
+            const flows = [
+                { id: 'flow1', baseWidth: 4, factor: airflow / 50 },
+                { id: 'flow2', baseWidth: 6, factor: airflow / 50 },
+                { id: 'flow3', baseWidth: 8, factor: (airflow + fuelFlow) / 50 },
+                { id: 'flow4', baseWidth: 6, factor: (airflow + fuelFlow) / 50 },
+                { id: 'flow5', baseWidth: 5, factor: (airflow + fuelFlow) / 50 },
+                { id: 'exhaust', baseWidth: 8, factor: (airflow + fuelFlow) / 50 }
+            ];
+            
+            flows.forEach(flow => {
+                const element = document.getElementById(flow.id);
+                if (element) {
+                    const newWidth = Math.max(2, flow.baseWidth * flow.factor);
+                    element.style.strokeWidth = newWidth;
+                    
+                    // Add animated dash effect for flow
+                    element.style.strokeDasharray = '20,10';
+                    element.style.animation = 'flowAnimation 2s linear infinite';
+                }
+            });
+            
+            // Update fuel flow
+            const fuelElement = document.getElementById('fuel-flow');
+            if (fuelElement) {
+                const fuelWidth = Math.max(2, 3 * (fuelFlow / 2));
+                fuelElement.style.strokeWidth = fuelWidth;
+                fuelElement.style.strokeDasharray = '10,5';
+                fuelElement.style.animation = 'flowAnimation 1s linear infinite';
+            }
+        }
+        
+        function updateAfterburner(data) {
+            const afterburner = document.getElementById('afterburner');
+            const abFlame = document.getElementById('ab-flame');
+            const isActive = data.afterburner_active || false;
+            
+            if (afterburner && abFlame) {
+                afterburner.style.opacity = isActive ? '1' : '0';
+                if (isActive) {
+                    abFlame.style.opacity = '1';
+                    abFlame.style.animation = 'flameFlicker 0.5s ease-in-out infinite alternate';
+                } else {
+                    abFlame.style.opacity = '0';
+                }
+            }
+        }
+        
+        function animateCombustor(data) {
+            const flame = document.getElementById('flame');
+            const thrust = data.thrust || 0;
+            
+            if (flame) {
+                if (thrust > 1000) {
+                    flame.style.opacity = '1';
+                    flame.style.animation = 'flameFlicker 0.8s ease-in-out infinite alternate';
+                } else {
+                    flame.style.opacity = '0';
+                }
+            }
+        }
+        
+        function animateRotatingComponents(data) {
+            const compressorBlades = document.getElementById('compressor-blades');
+            const turbineBlades = document.getElementById('turbine-blades');
+            const rpm = data.rpm || (data.thrust / 10) || 0;
+            
+            if (rpm > 100) {
+                if (compressorBlades) {
+                    compressorBlades.style.animation = `spin ${60000/rpm}ms linear infinite`;
+                }
+                if (turbineBlades) {
+                    turbineBlades.style.animation = `spin ${60000/rpm}ms linear infinite reverse`;
+                }
+            }
         }
         
         // Initialize charts
@@ -983,13 +1299,13 @@
                 }
                 
                 currentData = data;
+                window.currentEngineData = data; // Store for engine animation
                 updatePerformanceDisplays(data);
                 updateOverlayDisplays(data);
                 checkWarnings(data);
                 
-                if (viewer) {
-                    controlEngineModel(data);
-                }
+                // Animate the engine cross-section
+                animateEngine();
                 
                 updateStatus('Engine Running', true);
                 engineRunning = true;
