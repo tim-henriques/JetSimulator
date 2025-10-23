@@ -66,6 +66,12 @@ def simulate():
             afterburner_fuel=afterburner_fuel
         )
         
+        # Add input parameters to results for visualization
+        results['compressor_pr'] = compressor_pr
+        results['fuel_flow'] = fuel_flow
+        results['air_flow'] = air_flow
+        results['rpm'] = rpm  # Estimated RPM from compressor PR
+        
         # Enhanced normalized values for 3D model control
         max_thrust = 80000.0 if afterburner_mode else 50000.0
         results['normalized'] = {

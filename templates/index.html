@@ -553,11 +553,12 @@
     <div class="main-container">
         <div class="left-panel">
             <div class="viewer-container">
-                <div class="engine-cross-section">
+                <div class="engine-cross-section" id="engine-visualization">
                     <div class="section-header">
                         <h3>🛩️ Turbojet Engine Cross-Section</h3>
                     </div>
-                    <svg id="engineSvg" viewBox="0 0 1000 300" class="engine-diagram">
+                    <canvas id="engineCanvas" class="engine-diagram"></canvas>
+                    <svg id="engineSvg" viewBox="0 0 1000 300" class="engine-diagram" style="display:none;">
                         <!-- Intake -->
                         <g id="intake">
                             <path d="M 50 120 L 150 100 L 150 200 L 50 180 Z" fill="#2a3b5c" stroke="#4a90e2" stroke-width="2"/>
@@ -708,10 +709,6 @@
                         <span class="overlay-label">Temp:</span>
                         <span class="overlay-value" id="overlay-temp">0°C</span>
                     </div>
-                    <div class="overlay-item">
-                        <span class="overlay-label">Mach:</span>
-                        <span class="overlay-value" id="overlay-mach">0.00</span>
-                    </div>
                 </div>
             </div>
             
@@ -744,7 +741,6 @@
             <div class="tabs-container">
                 <button class="tab-btn active" onclick="switchTab('basic')">Basic</button>
                 <button class="tab-btn" onclick="switchTab('advanced')">Advanced</button>
-                <button class="tab-btn" onclick="switchTab('flight')">Flight</button>
             </div>
             
             <!-- Basic Controls Tab -->
@@ -847,48 +843,6 @@
                                 <span>10 kg/s</span>
                                 <span class="current-value" id="air-flow-value">50 kg/s</span>
                                 <span>200 kg/s</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Flight Controls Tab -->
-            <div id="flight-tab" class="tab-content">
-                <div class="control-section">
-                    <div class="section-title">🌄 Flight Conditions</div>
-                    <div class="control-group">
-                        <label>Altitude</label>
-                        <div class="slider-container">
-                            <input type="range" id="altitude" min="0" max="25000" value="0" step="100" oninput="updateEngine()">
-                            <div class="value-display">
-                                <span>Sea Level</span>
-                                <span class="current-value" id="altitude-value">0 m</span>
-                                <span>25 km</span>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="control-group">
-                        <label>Windspeed / Airspeed</label>
-                        <div class="slider-container">
-                            <input type="range" id="windspeed" min="0" max="1000" value="0" step="10" oninput="updateEngine()">
-                            <div class="value-display">
-                                <span>0 m/s</span>
-                                <span class="current-value" id="windspeed-value">0 m/s</span>
-                                <span>1,000 m/s</span>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="control-group">
-                        <label>Mach Number</label>
-                        <div class="slider-container">
-                            <input type="range" id="mach" min="0" max="3.0" value="0" step="0.1" oninput="updateEngine()">
-                            <div class="value-display">
-                                <span>0.0</span>
-                                <span class="current-value" id="mach-value">0.0</span>
-                                <span>3.0</span>
                             </div>
                         </div>
                     </div>
@@ -1257,9 +1211,6 @@
             // Get all parameter values
             const rpm = document.getElementById('rpm').value;
             const fuelAirRatio = document.getElementById('fuel-air-ratio').value;
-            const altitude = document.getElementById('altitude').value;
-            const windspeed = document.getElementById('windspeed').value;
-            const mach = document.getElementById('mach').value;
             const afterburnerFuel = document.getElementById('afterburner-fuel').value;
             
             // Advanced parameters
@@ -1279,9 +1230,9 @@
                     body: JSON.stringify({
                         rpm: parseFloat(rpm),
                         fuel_air_ratio: parseFloat(fuelAirRatio),
-                        altitude: parseFloat(altitude),
-                        windspeed: parseFloat(windspeed),
-                        mach: parseFloat(mach),
+                        altitude: 0,
+                        windspeed: 0,
+                        mach: 0,
                         afterburner_mode: afterburnerActive,
                         afterburner_fuel: parseFloat(afterburnerFuel),
                         compressor_pr: parseFloat(compressorPr),
@@ -1320,9 +1271,6 @@
         function updateValueDisplays() {
             document.getElementById('rpm-value').textContent = document.getElementById('rpm').value + ' RPM';
             document.getElementById('fuel-air-value').textContent = parseFloat(document.getElementById('fuel-air-ratio').value).toFixed(3);
-            document.getElementById('altitude-value').textContent = parseInt(document.getElementById('altitude').value).toLocaleString() + ' m';
-            document.getElementById('windspeed-value').textContent = document.getElementById('windspeed').value + ' m/s';
-            document.getElementById('mach-value').textContent = parseFloat(document.getElementById('mach').value).toFixed(1);
             document.getElementById('afterburner-fuel-value').textContent = parseFloat(document.getElementById('afterburner-fuel').value).toFixed(1) + ' kg/s';
             document.getElementById('compressor-pr-value').textContent = parseFloat(document.getElementById('compressor-pr').value).toFixed(1) + ':1';
             document.getElementById('fuel-flow-value').textContent = parseFloat(document.getElementById('fuel-flow').value).toFixed(1) + ' kg/s';
@@ -1342,7 +1290,6 @@
             document.getElementById('overlay-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
             document.getElementById('overlay-rpm').textContent = document.getElementById('rpm').value;
             document.getElementById('overlay-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
-            document.getElementById('overlay-mach').textContent = (data.mach_number || 0).toFixed(2);
         }
         
         // Check for warnings
@@ -1401,9 +1348,6 @@
                 // Update controls based on preset
                 if (preset.rpm) document.getElementById('rpm').value = preset.rpm;
                 if (preset.fuel_air_ratio) document.getElementById('fuel-air-ratio').value = preset.fuel_air_ratio;
-                if (preset.altitude) document.getElementById('altitude').value = preset.altitude;
-                if (preset.windspeed) document.getElementById('windspeed').value = preset.windspeed;
-                if (preset.mach) document.getElementById('mach').value = preset.mach;
                 if (preset.afterburner_fuel) document.getElementById('afterburner-fuel').value = preset.afterburner_fuel;
                 if (preset.compressor_pr) document.getElementById('compressor-pr').value = preset.compressor_pr;
                 if (preset.fuel_flow) document.getElementById('fuel-flow').value = preset.fuel_flow;
@@ -1437,5 +1381,8 @@
             }
         }
     </script>
+    
+    <!-- NASA-Style Flow Animation -->
+    <script src="/static/engine_flow_animation.js"></script>
 </body>
 </html>
