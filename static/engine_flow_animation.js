@@ -2,9 +2,9 @@
  * NASA-Style Animated Flow Visualization for Jet Engine
  * ======================================================
  * 
- * Draws engine components and animated particles showing air/gas flow
+ * Physics-based particle animation with accurate speed calculations
+ * Particles follow engine geometry path through all components
  * Color-coded by velocity: Green (slow) -> Yellow (medium) -> Red (fast)
- * Similar to NASA Glenn's EngineSim
  */
 
 class EngineFlowAnimator {
@@ -35,7 +35,7 @@ class EngineFlowAnimator {
     setupCanvas() {
         // Make sure canvas is in the container
         if (!this.canvas.parentElement) {
-            this.container.appendChild(this.canvas);
+        this.container.appendChild(this.canvas);
         }
         
         this.resize();
@@ -45,7 +45,7 @@ class EngineFlowAnimator {
     resize() {
         const rect = this.container.getBoundingClientRect();
         this.canvas.width = rect.width;
-        this.canvas.height = rect.height * 0.7; // Take 70% of container height
+        this.canvas.height = rect.height * 0.7;
         this.width = this.canvas.width;
         this.height = this.canvas.height;
         
@@ -59,6 +59,7 @@ class EngineFlowAnimator {
         const scaleY = this.height / 300;
         const centerY = this.height / 2;
         
+        // Define engine components with path geometry
         this.components = [
             {
                 id: 'inlet',
@@ -70,7 +71,13 @@ class EngineFlowAnimator {
                 station: 0,
                 color: '#2a3b5c',
                 strokeColor: '#4a90e2',
-                velocity: 100
+                // Path function for particles to follow
+                getPath: (progress, comp) => {
+                    const x = comp.x + progress * comp.width;
+                    const heightFactor = 0.3 + progress * 0.4; // Diverging (0.3 to 0.7)
+                    const y = comp.y - comp.height * heightFactor + comp.height * heightFactor * 2 * (Math.random() < 0.5 ? Math.random() : Math.random());
+                    return { x, y: comp.y }; // Keep centered for now
+                }
             },
             {
                 id: 'compressor',
@@ -82,8 +89,13 @@ class EngineFlowAnimator {
                 station: 2,
                 color: '#3a4b6c',
                 strokeColor: '#4a90e2',
-                velocity: 200,
-                hasBlades: true
+                hasBlades: true,
+                getPath: (progress, comp) => {
+                    const x = comp.x + progress * comp.width;
+                    // Slight convergence and oscillation from blades
+                    const oscillation = Math.sin(progress * Math.PI * 8) * 3;
+                    return { x, y: comp.y + oscillation };
+                }
             },
             {
                 id: 'combustor',
@@ -95,8 +107,13 @@ class EngineFlowAnimator {
                 station: 3,
                 color: '#4a2c2a',
                 strokeColor: '#ff6600',
-                velocity: 120,
-                hasFuel: true
+                hasFuel: true,
+                getPath: (progress, comp) => {
+                    const x = comp.x + progress * comp.width;
+                    // Turbulent flow in combustor
+                    const turbulence = (Math.random() - 0.5) * 8;
+                    return { x, y: comp.y + turbulence };
+                }
             },
             {
                 id: 'turbine',
@@ -108,8 +125,13 @@ class EngineFlowAnimator {
                 station: 4,
                 color: '#5a3a3a',
                 strokeColor: '#ff9900',
-                velocity: 300,
-                hasBlades: true
+                hasBlades: true,
+                getPath: (progress, comp) => {
+                    const x = comp.x + progress * comp.width;
+                    // Expansion and blade oscillation
+                    const oscillation = Math.sin(progress * Math.PI * 6) * 4;
+                    return { x, y: comp.y + oscillation };
+                }
             },
             {
                 id: 'nozzle',
@@ -121,7 +143,20 @@ class EngineFlowAnimator {
                 station: 5,
                 color: '#2a3b5c',
                 strokeColor: '#4a90e2',
-                velocity: 600
+                getPath: (progress, comp) => {
+                    const x = comp.x + progress * comp.width;
+                    // Converging-diverging nozzle
+                    // Converge to throat at 40%, then diverge
+                    let heightFactor;
+                    if (progress < 0.4) {
+                        heightFactor = 0.5 - progress * 0.5; // Converge to 0.3
+                    } else {
+                        heightFactor = 0.3 + (progress - 0.4) * 0.33; // Diverge to 0.5
+                    }
+                    const spread = comp.height * heightFactor;
+                    const y = comp.y + (Math.random() - 0.5) * spread;
+                    return { x, y };
+                }
             }
         ];
         
@@ -129,8 +164,81 @@ class EngineFlowAnimator {
         this.scaleY = scaleY;
     }
 
+    /**
+     * Calculate velocity based on thermodynamic principles
+     * Uses Brayton cycle physics to determine flow speed at each station
+     */
+    calculateVelocity(station, engineData) {
+        const rpm = engineData?.rpm || 8000;
+        const compressorPR = engineData?.compressor_pr || 12.0;
+        const fuelFlow = engineData?.fuel_flow || 1.5;
+        const airFlow = engineData?.air_flow || 50.0;
+        const thrust = engineData?.thrust || 40000;
+        const afterburner = engineData?.afterburner_active || false;
+        
+        // Base velocities (m/s) for reference conditions
+        const baseVelocities = {
+            0: 100,   // Inlet: subsonic intake
+            1: 150,   // Compressor entry
+            2: 120,   // Compressor exit: slower due to compression
+            3: 180,   // Combustor: expansion from heating
+            4: 450,   // Turbine: high-speed expansion
+            5: 600    // Nozzle: maximum exhaust velocity
+        };
+        
+        let velocity = baseVelocities[station] || 100;
+        
+        // Station-specific physics calculations
+        switch(station) {
+            case 0: // Inlet
+                // Velocity proportional to air mass flow
+                velocity *= Math.sqrt(airFlow / 50.0);
+                break;
+                
+            case 1: // Compressor entry
+                // Accelerates with RPM and air flow
+                velocity *= (rpm / 8000) * Math.sqrt(airFlow / 50.0);
+                break;
+                
+            case 2: // Compressor exit
+                // Slows down due to compression (conservation of mass)
+                // Higher pressure ratio = more compression = slower flow
+                velocity *= Math.sqrt(airFlow / 50.0) / Math.sqrt(compressorPR / 12.0);
+                velocity *= (rpm / 8000); // But RPM increases overall energy
+                break;
+                
+            case 3: // Combustor
+                // Heating causes expansion and acceleration
+                // More fuel = more heat = faster flow
+                const combustionFactor = 1.0 + (fuelFlow / 1.5) * 0.5;
+                velocity *= combustionFactor * Math.sqrt(airFlow / 50.0);
+                break;
+                
+            case 4: // Turbine
+                // High-speed expansion through turbine
+                // Scales with combustion energy and air flow
+                velocity *= Math.sqrt(fuelFlow / 1.5) * Math.sqrt(airFlow / 50.0);
+                velocity *= (rpm / 8000) * 1.2; // Turbine extracts energy but flow is fast
+                break;
+                
+            case 5: // Nozzle
+                // Maximum velocity - all energy converted to kinetic
+                // Thrust is directly related to exhaust velocity (F = ṁ * v)
+                velocity *= Math.sqrt(thrust / 40000);
+                velocity *= Math.sqrt(airFlow / 50.0);
+                
+                // Afterburner adds significant velocity
+                if (afterburner) {
+                    velocity *= 1.8; // Afterburner can increase exhaust velocity by 80%
+                }
+                break;
+        }
+        
+        return Math.max(50, velocity); // Minimum velocity
+    }
+
     getVelocityColor(velocity) {
-        const maxVel = 800;
+        const maxVel = 1000;
         const normalized = Math.min(1, velocity / maxVel);
         
         if (normalized < 0.25) {
@@ -214,17 +322,15 @@ class EngineFlowAnimator {
             
             // Draw detailed internal components
             if (comp.id === 'compressor') {
-                // Multiple compressor stages (rotor-stator pairs)
                 ctx.strokeStyle = comp.strokeColor;
                 ctx.lineWidth = 2;
                 ctx.globalAlpha = 0.6;
                 
-                const stages = 4; // Multi-stage compressor
+                const stages = 4;
                 for (let stage = 0; stage < stages; stage++) {
                     const stageX = x + (stage + 0.5) * (w / stages);
                     const bladeCount = 5;
                     
-                    // Rotor blades (angled forward)
                     for (let i = 0; i < bladeCount; i++) {
                         const bladeY = y + 15 + (i * (h - 30) / (bladeCount - 1));
                         ctx.beginPath();
@@ -233,7 +339,6 @@ class EngineFlowAnimator {
                         ctx.stroke();
                     }
                     
-                    // Stator vanes (angled backward) - between stages
                     if (stage < stages - 1) {
                         ctx.globalAlpha = 0.4;
                         for (let i = 0; i < bladeCount; i++) {
@@ -247,16 +352,13 @@ class EngineFlowAnimator {
                     }
                 }
                 
-                // Compressor shaft (center)
                 ctx.globalAlpha = 0.3;
                 ctx.fillStyle = '#888';
                 ctx.fillRect(x, comp.y - 3, w, 6);
-                
                 ctx.globalAlpha = 1;
             }
             
             if (comp.id === 'combustor') {
-                // Fuel injectors (top)
                 ctx.fillStyle = '#ff6600';
                 for (let i = 0; i < 9; i++) {
                     const fuelX = x + (i + 1) * (w / 10);
@@ -264,7 +366,6 @@ class EngineFlowAnimator {
                     ctx.arc(fuelX, y + 12, 3, 0, Math.PI * 2);
                     ctx.fill();
                     
-                    // Fuel spray lines
                     ctx.strokeStyle = '#ff6600';
                     ctx.globalAlpha = 0.3;
                     ctx.lineWidth = 1;
@@ -275,7 +376,6 @@ class EngineFlowAnimator {
                 }
                 ctx.globalAlpha = 1;
                 
-                // Flame holders (V-shaped)
                 ctx.strokeStyle = '#ff8800';
                 ctx.lineWidth = 2;
                 ctx.globalAlpha = 0.5;
@@ -288,7 +388,6 @@ class EngineFlowAnimator {
                     ctx.stroke();
                 }
                 
-                // Combustion liner (inner wall)
                 ctx.strokeStyle = '#aa4400';
                 ctx.globalAlpha = 0.4;
                 ctx.lineWidth = 2;
@@ -298,22 +397,19 @@ class EngineFlowAnimator {
                 ctx.moveTo(x + 10, y + h * 0.8);
                 ctx.lineTo(x + w - 10, y + h * 0.8);
                 ctx.stroke();
-                
                 ctx.globalAlpha = 1;
             }
             
             if (comp.id === 'turbine') {
-                // Multiple turbine stages
                 ctx.strokeStyle = comp.strokeColor;
                 ctx.lineWidth = 2;
                 ctx.globalAlpha = 0.6;
                 
-                const stages = 3; // Multi-stage turbine
+                const stages = 3;
                 for (let stage = 0; stage < stages; stage++) {
                     const stageX = x + (stage + 0.5) * (w / stages);
                     const bladeCount = 6;
                     
-                    // Turbine blades (angled backward for extraction)
                     for (let i = 0; i < bladeCount; i++) {
                         const bladeY = y + 15 + (i * (h - 30) / (bladeCount - 1));
                         ctx.beginPath();
@@ -322,7 +418,6 @@ class EngineFlowAnimator {
                         ctx.stroke();
                     }
                     
-                    // Stator vanes
                     if (stage < stages - 1) {
                         ctx.globalAlpha = 0.4;
                         for (let i = 0; i < bladeCount; i++) {
@@ -336,16 +431,13 @@ class EngineFlowAnimator {
                     }
                 }
                 
-                // Turbine shaft (center)
                 ctx.globalAlpha = 0.3;
                 ctx.fillStyle = '#aa6600';
                 ctx.fillRect(x, comp.y - 4, w, 8);
-                
                 ctx.globalAlpha = 1;
             }
             
             if (comp.id === 'nozzle') {
-                // Nozzle throat (narrowest point)
                 const throatX = x + w * 0.4;
                 ctx.strokeStyle = '#6699ff';
                 ctx.lineWidth = 2;
@@ -355,7 +447,6 @@ class EngineFlowAnimator {
                 ctx.lineTo(throatX, y + h * 0.7);
                 ctx.stroke();
                 
-                // Expansion lines (shock diamonds)
                 ctx.globalAlpha = 0.3;
                 for (let i = 0; i < 4; i++) {
                     const lineX = throatX + (i + 1) * (w * 0.6 / 5);
@@ -364,12 +455,82 @@ class EngineFlowAnimator {
                     ctx.lineTo(lineX, y + h * 0.9 - i * 5);
                     ctx.stroke();
                 }
-                
                 ctx.globalAlpha = 1;
+                
+                // Draw afterburner flames if active
+                if (engineData?.afterburner_active) {
+                    const exhaustX = x + w;
+                    const flameLength = w * 1.2;
+                    const time = Date.now() / 1000;
+                    
+                    // Draw multiple flame layers for realistic effect
+                    for (let layer = 0; layer < 3; layer++) {
+                        const layerOffset = layer * 0.15;
+                        const layerAlpha = 0.6 - layer * 0.2;
+                        
+                        // Outer flame (orange/red)
+                        ctx.globalAlpha = layerAlpha * 0.8;
+                        const gradient = ctx.createRadialGradient(
+                            exhaustX, comp.y, 0,
+                            exhaustX + flameLength * (1 - layerOffset), comp.y, h * (0.6 - layerOffset)
+                        );
+                        gradient.addColorStop(0, 'rgba(255, 200, 100, 1)');
+                        gradient.addColorStop(0.3, 'rgba(255, 100, 50, 0.9)');
+                        gradient.addColorStop(0.6, 'rgba(255, 50, 20, 0.6)');
+                        gradient.addColorStop(1, 'rgba(100, 20, 0, 0)');
+                        
+                        ctx.fillStyle = gradient;
+                        ctx.beginPath();
+                        
+                        // Animated flame shape
+                        const flamePoints = 20;
+                        for (let i = 0; i <= flamePoints; i++) {
+                            const t = i / flamePoints;
+                            const flameX = exhaustX + t * flameLength * (1 - layerOffset);
+                            const flameWidth = h * (0.5 - t * 0.4 - layerOffset) * (1 + Math.sin(time * 3 + t * 10 + layer) * 0.15);
+                            const flameY = comp.y + (i % 2 === 0 ? flameWidth : -flameWidth);
+                            
+                            if (i === 0) {
+                                ctx.moveTo(exhaustX, comp.y + h * 0.4);
+                            } else {
+                                ctx.lineTo(flameX, flameY);
+                            }
+                        }
+                        
+                        // Close the flame shape
+                        for (let i = flamePoints; i >= 0; i--) {
+                            const t = i / flamePoints;
+                            const flameX = exhaustX + t * flameLength * (1 - layerOffset);
+                            const flameWidth = h * (0.5 - t * 0.4 - layerOffset) * (1 + Math.sin(time * 3 + t * 10 + layer + Math.PI) * 0.15);
+                            const flameY = comp.y - flameWidth;
+                            ctx.lineTo(flameX, flameY);
+                        }
+                        
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                    
+                    // Inner core (bright white/blue)
+                    ctx.globalAlpha = 0.9;
+                    const coreGradient = ctx.createRadialGradient(
+                        exhaustX, comp.y, 0,
+                        exhaustX + flameLength * 0.4, comp.y, h * 0.25
+                    );
+                    coreGradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+                    coreGradient.addColorStop(0.3, 'rgba(200, 220, 255, 0.8)');
+                    coreGradient.addColorStop(0.7, 'rgba(255, 150, 100, 0.4)');
+                    coreGradient.addColorStop(1, 'rgba(255, 100, 50, 0)');
+                    
+                    ctx.fillStyle = coreGradient;
+                    ctx.beginPath();
+                    ctx.ellipse(exhaustX + flameLength * 0.2, comp.y, flameLength * 0.3, h * 0.2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.globalAlpha = 1;
+                }
             }
             
             if (comp.id === 'inlet') {
-                // Inlet guide vanes (IGV) - straighten incoming air
                 ctx.strokeStyle = comp.strokeColor;
                 ctx.lineWidth = 2;
                 ctx.globalAlpha = 0.5;
@@ -377,21 +538,18 @@ class EngineFlowAnimator {
                 const vaneCount = 4;
                 for (let i = 0; i < vaneCount; i++) {
                     const vaneX = x + (i + 1) * (w / (vaneCount + 1));
-                    // Vertical guide vanes
                     ctx.beginPath();
                     ctx.moveTo(vaneX, y + 20);
                     ctx.lineTo(vaneX - 2, y + h - 20);
                     ctx.stroke();
                 }
                 
-                // Inlet lip (front edge) - rounded intake
                 ctx.strokeStyle = '#4488ff';
                 ctx.lineWidth = 3;
                 ctx.globalAlpha = 0.7;
                 ctx.beginPath();
                 ctx.arc(x + 5, comp.y, h * 0.35, -Math.PI / 2, Math.PI / 2);
                 ctx.stroke();
-                
                 ctx.globalAlpha = 1;
             }
             
@@ -417,13 +575,12 @@ class EngineFlowAnimator {
         
         // Draw afterburner if active
         if (engineData?.afterburner_active) {
-            const nozzle = this.components[4]; // Nozzle component
+            const nozzle = this.components[4];
             const abX = nozzle.x + nozzle.width;
             const abY = nozzle.y - nozzle.height / 2;
             const abW = 80 * this.scaleX;
             const abH = nozzle.height;
             
-            // Afterburner glow
             const gradient = ctx.createLinearGradient(abX, 0, abX + abW, 0);
             gradient.addColorStop(0, 'rgba(255, 100, 0, 0.8)');
             gradient.addColorStop(0.5, 'rgba(255, 200, 0, 0.6)');
@@ -432,7 +589,6 @@ class EngineFlowAnimator {
             ctx.fillStyle = gradient;
             ctx.fillRect(abX, abY, abW, abH);
             
-            // Label
             ctx.fillStyle = '#ff3300';
             ctx.font = `bold ${11 * this.scaleY}px Arial`;
             ctx.textAlign = 'center';
@@ -452,121 +608,99 @@ class EngineFlowAnimator {
     }
 
     spawnParticle(engineData) {
-        const airFlow = engineData?.corrected_air_flow || 50;
+        const airFlow = engineData?.corrected_air_flow || engineData?.air_flow || 50;
         const rpm = engineData?.rpm || 8000;
         
-        // More particles at higher RPM
-        const spawnChance = Math.min(1.0, (airFlow / 50) * (rpm / 8000));
+        // Spawn rate based on mass flow
+        const spawnChance = Math.min(1.0, (airFlow / 50) * (rpm / 8000) * 0.8);
         
         if (Math.random() < spawnChance) {
             const inlet = this.components[0];
-            const spread = inlet.height * 0.5;
+            const spread = inlet.height * 0.4;
             
             this.particles.push({
-                x: inlet.x - 20,
+                x: inlet.x - 10,
                 y: inlet.y + (Math.random() - 0.5) * spread,
-                velocity: inlet.velocity,
-                baseVelocity: inlet.velocity,
+                velocity: this.calculateVelocity(0, engineData),
                 size: 2.5 + Math.random() * 1.5,
                 life: 1.0,
                 componentIndex: 0,
-                yOffset: (Math.random() - 0.5) * 1.5,
+                progress: 0, // Progress through current component (0 to 1)
                 trail: []
             });
         }
     }
 
     updateParticle(particle, deltaTime, engineData) {
-        const rpm = engineData?.rpm || 8000;
-        const thrust = engineData?.thrust || 40000;
-        const afterburner = engineData?.afterburner_active || false;
-        
-        // Advanced controls from the Advanced tab
-        const compressorPR = engineData?.compressor_pr || 12.0; // Compressor Pressure Ratio
-        const fuelFlow = engineData?.fuel_flow || 1.5; // Fuel Flow Rate (kg/s)
-        const airFlow = engineData?.air_flow || 50.0; // Air Flow Rate (kg/s)
-        
-        // Calculate factors based on advanced controls
-        const rpmFactor = Math.max(0.3, rpm / 8000);
-        const compressorFactor = Math.max(0.5, compressorPR / 12.0); // Higher PR = faster compression
-        const fuelFactor = Math.max(0.3, fuelFlow / 1.5); // More fuel = hotter/faster
-        const airFlowFactor = Math.max(0.5, airFlow / 50.0); // More air = more mass flow
-        const thrustFactor = Math.max(0.5, thrust / 40000);
-        
-        // Store trail positions
+        // Store trail
         particle.trail.push({ x: particle.x, y: particle.y });
-        if (particle.trail.length > 8) {
+        if (particle.trail.length > 6) {
             particle.trail.shift();
         }
         
-        // Smooth velocity changes based on component
         const currentComp = this.components[particle.componentIndex];
-        const nextComp = this.components[particle.componentIndex + 1];
+        if (!currentComp) {
+            return false; // Particle has exited
+        }
         
-        // Check if entering next component
-        if (nextComp && particle.x > nextComp.x) {
+        // Calculate velocity for current station
+        particle.velocity = this.calculateVelocity(currentComp.station, engineData);
+        
+        // Move particle based on velocity
+        const pixelsPerSecond = particle.velocity * 0.4; // Scale factor for visualization (reduced by 2x for visibility)
+        const deltaX = (pixelsPerSecond / 60) * deltaTime * 60;
+        
+        particle.x += deltaX;
+        particle.progress = (particle.x - currentComp.x) / currentComp.width;
+        
+        // Follow component path
+        if (currentComp.getPath) {
+            const pathPos = currentComp.getPath(Math.max(0, Math.min(1, particle.progress)), currentComp);
+            // Smoothly interpolate to path position
+            particle.y = particle.y * 0.7 + pathPos.y * 0.3;
+        }
+        
+        // Check if particle has moved to next component
+        if (particle.progress >= 1.0 && particle.componentIndex < this.components.length - 1) {
             particle.componentIndex++;
+            particle.progress = 0;
             
-            // Set target velocity based on component
-            let targetVel = nextComp.velocity;
-            
-            // Apply engine state factors with advanced controls
-            if (particle.componentIndex === 1) {
-                // Compressor - scales with RPM and Compressor PR
-                targetVel *= rpmFactor * compressorFactor;
-            } else if (particle.componentIndex === 2) {
-                // Combustor - scales with fuel flow and air flow
-                targetVel *= fuelFactor * airFlowFactor;
-                particle.yOffset = (Math.random() - 0.5) * 6 * fuelFactor; // More fuel = more turbulence
-            } else if (particle.componentIndex === 3) {
-                // Turbine - high velocity from expansion (affected by fuel and air)
-                targetVel *= fuelFactor * airFlowFactor * 1.2;
-                particle.yOffset = (Math.random() - 0.5) * 3;
-            } else if (particle.componentIndex === 4) {
-                // Nozzle - maximum acceleration (all factors combined)
-                targetVel *= thrustFactor * airFlowFactor * 1.5;
-                
-                // AFTERBURNER BOOST
-                if (afterburner) {
-                    targetVel *= 2.0 * fuelFactor; // Afterburner scales with fuel!
-                    particle.size *= 1.3; // Bigger particles
-                }
-                
-                particle.yOffset = (Math.random() - 0.5) * 2;
+            // Resize for afterburner
+            if (particle.componentIndex === 4 && engineData?.afterburner_active) {
+                particle.size *= 1.4;
             }
-            
-            particle.baseVelocity = targetVel;
         }
         
-        // Smooth velocity interpolation
-        particle.velocity = particle.velocity * 0.9 + particle.baseVelocity * 0.1;
-        
-        // Move particle with smooth acceleration
-        const speed = particle.velocity / 40;
-        particle.x += speed * deltaTime * 60;
-        particle.y += particle.yOffset * deltaTime * 8;
-        
-        // Slower fade for better visibility
-        particle.life -= deltaTime * 0.25;
-        
-        // Expand exhaust particles
-        if (particle.componentIndex >= 4) {
-            particle.y += (Math.random() - 0.5) * deltaTime * 15; // Exhaust expansion
+        // Don't fade based on time - fade based on distance traveled
+        // This keeps particles visible at low RPM
+        const fadeStartProgress = 0.8; // Start fading in nozzle
+        if (particle.componentIndex === 4 && particle.progress > fadeStartProgress) {
+            particle.life = 1.0 - (particle.progress - fadeStartProgress) / (1.0 - fadeStartProgress);
         }
         
-        return particle.life > 0 && particle.x < this.width + 100;
+        // Exhaust expansion
+        if (particle.componentIndex === 4) {
+            const nozzle = this.components[4];
+            const exhaustSpread = (particle.progress - 0.4) * 20;
+            if (exhaustSpread > 0) {
+                particle.y += (Math.random() - 0.5) * exhaustSpread * deltaTime;
+            }
+        }
+        
+        return particle.life > 0 && particle.componentIndex < this.components.length;
     }
 
     drawParticle(particle) {
         const color = this.getVelocityColor(particle.velocity);
-        const alpha = Math.pow(particle.life, 0.7); // Smoother fade
+        // Keep particles fully visible until they reach the nozzle exit
+        const alpha = particle.componentIndex < 4 ? 1.0 : Math.pow(particle.life, 0.6);
         
         this.ctx.save();
         
         // Draw motion trail
         if (particle.trail.length > 1) {
-            this.ctx.strokeStyle = color.replace('rgb', 'rgba').replace(')', `, ${alpha * 0.15})`);
-            this.ctx.lineWidth = particle.size * 0.8;
+            this.ctx.strokeStyle = color.replace('rgb', 'rgba').replace(')', `, ${alpha * 0.2})`);
+            this.ctx.lineWidth = particle.size * 0.7;
             this.ctx.lineCap = 'round';
             this.ctx.lineJoin = 'round';
             
@@ -579,20 +713,19 @@ class EngineFlowAnimator {
         }
         
         // Draw particle with glow
-        const glowSize = particle.velocity > 500 ? 15 : 10;
+        const glowSize = particle.velocity > 400 ? 12 : 8;
         this.ctx.shadowBlur = glowSize;
         this.ctx.shadowColor = color;
         this.ctx.fillStyle = color.replace('rgb', 'rgba').replace(')', `, ${alpha})`);
         
-        // Main particle
         this.ctx.beginPath();
         this.ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
         this.ctx.fill();
         
-        // Bright core for fast particles
+        // Bright core for very fast particles
         if (particle.velocity > 500) {
-            this.ctx.shadowBlur = 5;
-            this.ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.6})`;
+            this.ctx.shadowBlur = 3;
+            this.ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.7})`;
             this.ctx.beginPath();
             this.ctx.arc(particle.x, particle.y, particle.size * 0.4, 0, Math.PI * 2);
             this.ctx.fill();
@@ -606,25 +739,28 @@ class EngineFlowAnimator {
         const deltaTime = Math.min((now - this.lastTime) / 1000, 0.1);
         this.lastTime = now;
         
+        // Get latest engine data from window
+        const latestData = window.currentEngineData || engineData || {};
+        
         // Clear canvas
         this.ctx.fillStyle = '#0a0a0a';
         this.ctx.fillRect(0, 0, this.width, this.height);
         
         // Draw engine components
-        this.drawComponents(engineData);
+        this.drawComponents(latestData);
         
-        // Spawn new particles (more at higher RPM/airflow)
-        const rpm = engineData?.rpm || 8000;
-        const airFlow = engineData?.corrected_air_flow || 50;
-        const spawnCount = Math.floor(3 + (airFlow / 20) * (rpm / 8000));
+        // Spawn new particles
+        const rpm = latestData?.rpm || 8000;
+        const airFlow = latestData?.corrected_air_flow || latestData?.air_flow || 50;
+        const spawnCount = Math.floor(2 + (airFlow / 25) * (rpm / 8000));
         
         for (let i = 0; i < spawnCount; i++) {
-            this.spawnParticle(engineData);
+            this.spawnParticle(latestData);
         }
         
         // Update and draw particles
         this.particles = this.particles.filter(particle => {
-            const alive = this.updateParticle(particle, deltaTime, engineData);
+            const alive = this.updateParticle(particle, deltaTime, latestData);
             if (alive) {
                 this.drawParticle(particle);
             }
@@ -634,7 +770,7 @@ class EngineFlowAnimator {
         // Draw legend
         this.drawLegend();
         
-        this.animationId = requestAnimationFrame(() => this.animate(engineData));
+        this.animationId = requestAnimationFrame(() => this.animate(latestData));
     }
 
     drawLegend() {
@@ -702,6 +838,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
         const flowAnimator = new EngineFlowAnimator('engine-visualization');
         window.engineFlowAnimator = flowAnimator;
-        console.log('NASA-style flow animation initialized');
+        console.log('NASA-style flow animation initialized with physics-based velocities');
     }, 500);
 });

@@ -32,6 +32,10 @@ def simulate():
         compressor_pr = data.get('compressor_pr', 12.0)
         fuel_flow = data.get('fuel_flow', 1.5)
         air_flow = data.get('air_flow', 50.0)
+        compressor_eff = data.get('compressor_eff', 0.85)
+        turbine_eff = data.get('turbine_eff', 0.88)
+        nozzle_eff = data.get('nozzle_eff', 0.95)
+        combustor_eff = data.get('combustor_eff', 0.98)
         
         # Flight condition parameters
         altitude = data.get('altitude', 0.0)
@@ -42,13 +46,12 @@ def simulate():
         afterburner_mode = data.get('afterburner_mode', False)
         afterburner_fuel = data.get('afterburner_fuel', 2.0)
         
-        # Convert RPM and fuel-air ratio to traditional parameters if needed
-        if 'rpm' in data or 'fuel_air_ratio' in data:
-            # Map RPM to compressor pressure ratio (1000-15000 RPM -> 4-35:1)
-            compressor_pr = 4 + (rpm - 1000) * (35 - 4) / (15000 - 1000)
-            
-            # Map fuel-air ratio to fuel flow (approximate)
-            fuel_flow = fuel_air_ratio * air_flow * 15  # Rough approximation
+        # Debug: Log afterburner state
+        if afterburner_mode:
+            print(f"🔥 AFTERBURNER ON: fuel={afterburner_fuel} kg/s")
+        
+        # Don't override advanced parameters - they take precedence
+        # The frontend sends all parameters, so we just use what's provided
         
         # Use windspeed if mach not provided
         if windspeed > 0 and mach == 0:
@@ -63,7 +66,11 @@ def simulate():
             altitude=altitude,
             mach=mach,
             afterburner_mode=afterburner_mode,
-            afterburner_fuel=afterburner_fuel
+            afterburner_fuel=afterburner_fuel,
+            compressor_eff=compressor_eff,
+            turbine_eff=turbine_eff,
+            nozzle_eff=nozzle_eff,
+            combustor_eff=combustor_eff
         )
         
         # Add input parameters to results for visualization

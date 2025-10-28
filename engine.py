@@ -446,30 +446,46 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
     if afterburner_mode:
         total_flow_after_combustor = corrected_air_flow + fuel_flow
         T4_ab, P4_ab, W_ab = afterburner(T4, P4, afterburner_fuel, total_flow_after_combustor)
-        T4, P4 = T4_ab, P4_ab
+        # Use afterburner exit conditions for nozzle inlet
+        T_nozzle_inlet = T4_ab
+        P_nozzle_inlet = P4_ab
         total_fuel_flow = fuel_flow + afterburner_fuel
         total_mass_flow = corrected_air_flow + total_fuel_flow
+        # Store afterburner exit temp for output
+        T4 = T4_ab
+        P4 = P4_ab
     else:
+        # No afterburner - use turbine exit conditions
+        T_nozzle_inlet = T4
+        P_nozzle_inlet = P4
         total_fuel_flow = fuel_flow
         total_mass_flow = corrected_air_flow + fuel_flow
     
     # Stage 5: Nozzle
-    T5, P5, W_nozzle = nozzle(T4, P4, ambient_pressure, nozzle_eff)
+    T5, P5, W_nozzle = nozzle(T_nozzle_inlet, P_nozzle_inlet, ambient_pressure, nozzle_eff)
     
-    # Calculate exhaust velocity
-    exhaust_velocity = calculate_exhaust_velocity(T4, P4, ambient_pressure)
+    # Calculate exhaust velocity using NOZZLE INLET conditions (before expansion)
+    # The velocity formula accounts for the expansion through the nozzle
+    exhaust_velocity = calculate_exhaust_velocity(T_nozzle_inlet, P_nozzle_inlet, ambient_pressure)
     
     # Calculate inlet velocity from flight conditions
     inlet_velocity = mach * np.sqrt(GAMMA_AIR * R_AIR * ambient_temp)
     
     # Calculate thrust (momentum change: F = m_dot * (V_exit - V_inlet))
-    momentum_thrust = total_mass_flow * (exhaust_velocity - inlet_velocity)
+    # For afterburner, the additional fuel mass and energy significantly increases thrust
+    momentum_thrust = total_mass_flow * exhaust_velocity - corrected_air_flow * inlet_velocity
     
     # Pressure thrust component (for expansion nozzles)
-    pressure_thrust = 0.0  # Simplified - assuming perfect expansion
+    # When exhaust pressure > ambient, there's additional thrust
+    if P5 > ambient_pressure:
+        # Estimate nozzle exit area (simplified)
+        nozzle_area = total_mass_flow / (ambient_density * exhaust_velocity) if exhaust_velocity > 0 else 0.01
+        pressure_thrust = (P5 - ambient_pressure) * nozzle_area
+    else:
+        pressure_thrust = 0.0
     
     # Total thrust
-    thrust = momentum_thrust + pressure_thrust
+    thrust = max(0, momentum_thrust + pressure_thrust)
     
     # Calculate net specific work
     net_specific_work = W_comp + W_turb  # W_comb, W_ab, and W_nozzle are zero
