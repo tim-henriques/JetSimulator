@@ -978,33 +978,33 @@
                 </div>
             </div>
             
-            <!-- Performance Metrics Section - TEMPORARILY REMOVED FOR TESTING -->
-            <!-- <div class="metrics-container">
+            <!-- Performance Metrics Section -->
+            <div class="metrics-container">
                 <h3 class="metrics-title">📊 Engine Performance</h3>
                 <div class="metrics-grid">
                     <div class="metric-card">
                         <span class="metric-label">Thrust</span>
-                        <span class="metric-value" id="metric-thrust">0.0 kN</span>
+                        <span class="metric-value" id="metric-thrust">-- kN</span>
                     </div>
                     <div class="metric-card">
                         <span class="metric-label">Efficiency</span>
-                        <span class="metric-value" id="metric-efficiency">0.0%</span>
+                        <span class="metric-value" id="metric-efficiency">--%</span>
                     </div>
                     <div class="metric-card">
                         <span class="metric-label">Exhaust Temp</span>
-                        <span class="metric-value" id="metric-temp">0°C</span>
+                        <span class="metric-value" id="metric-temp">--°C</span>
                     </div>
                     <div class="metric-card">
                         <span class="metric-label">SFC</span>
-                        <span class="metric-value" id="metric-sfc">0.000</span>
+                        <span class="metric-value" id="metric-sfc">-- g/kN·s</span>
                     </div>
                 </div>
                 
-                <div class="warning-panel" id="warning-panel">
+                <div class="warning-panel" id="warning-panel" style="display: none;">
                     <div class="warning-title">⚠️ Engine Warning</div>
                     <div class="warning-text" id="warning-text">High temperature detected</div>
                 </div>
-            </div> -->
+            </div>
         </div>
     </div>
 
@@ -1391,14 +1391,30 @@
             .then(data => {
                 console.log('✅ Got data:', data);
                 
-                // Update the performance metrics DIRECTLY
-                // TEMPORARILY DISABLED - elements are commented out
-                // document.getElementById('metric-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
-                // document.getElementById('metric-efficiency').textContent = data.efficiency.toFixed(1) + '%';
-                // document.getElementById('metric-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
-                // document.getElementById('metric-sfc').textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
+                // Update the performance metrics DIRECTLY with NULL checks
+                const thrustEl = document.getElementById('metric-thrust');
+                const effEl = document.getElementById('metric-efficiency');
+                const tempEl = document.getElementById('metric-temp');
+                const sfcEl = document.getElementById('metric-sfc');
                 
-                console.log('✅ Data received (metrics display disabled for testing)');
+                if (thrustEl) {
+                    thrustEl.textContent = (data.thrust / 1000).toFixed(1) + ' kN';
+                    console.log('✅ Updated thrust:', thrustEl.textContent);
+                }
+                if (effEl) {
+                    effEl.textContent = data.efficiency.toFixed(1) + '%';
+                    console.log('✅ Updated efficiency:', effEl.textContent);
+                }
+                if (tempEl) {
+                    tempEl.textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
+                    console.log('✅ Updated temp:', tempEl.textContent);
+                }
+                if (sfcEl) {
+                    sfcEl.textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
+                    console.log('✅ Updated SFC:', sfcEl.textContent);
+                }
+                
+                console.log('✅ ALL METRICS UPDATED!');
                 
                 // Store for animation
                 currentData = data;
@@ -1445,14 +1461,19 @@
             document.getElementById('combustor-eff-value').textContent = Math.round(combustorEff * 100) + '%';
         }
         
-        // Legacy function for compatibility (used by preset loading)
+        // Update performance displays - with NULL checks
         function updatePerformanceDisplays(data) {
-            // TEMPORARILY DISABLED - elements are commented out
-            // document.getElementById('metric-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
-            // document.getElementById('metric-efficiency').textContent = data.efficiency.toFixed(1) + '%';
-            // document.getElementById('metric-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
-            // document.getElementById('metric-sfc').textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
-            console.log('updatePerformanceDisplays called (disabled for testing)');
+            const thrustEl = document.getElementById('metric-thrust');
+            const effEl = document.getElementById('metric-efficiency');
+            const tempEl = document.getElementById('metric-temp');
+            const sfcEl = document.getElementById('metric-sfc');
+            
+            if (thrustEl) thrustEl.textContent = (data.thrust / 1000).toFixed(1) + ' kN';
+            if (effEl) effEl.textContent = data.efficiency.toFixed(1) + '%';
+            if (tempEl) tempEl.textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
+            if (sfcEl) sfcEl.textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
+            
+            console.log('updatePerformanceDisplays: Updated all metrics');
         }
         
         // Update overlay displays
