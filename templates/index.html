@@ -1338,75 +1338,81 @@
             updateEngine();
         }
         
-        // Update engine simulation - called by sliders
+        // MAIN UPDATE FUNCTION - Called by every slider
         function updateEngine() {
-            console.log('🎛️ updateEngine() called');
+            console.log('🎛️ updateEngine() FIRED!');
             
-            // Update value displays immediately
+            // Step 1: Update slider value displays
             updateValueDisplays();
             
-            // Fetch new simulation data from backend
-            fetchEngineData();
-        }
-        
-        // Fetch engine data from backend
-        async function fetchEngineData() {
-            try {
-                // Get all current slider values
-                const params = {
-                    rpm: parseFloat(document.getElementById('rpm').value),
-                    fuel_air_ratio: parseFloat(document.getElementById('fuel-air-ratio').value),
-                    afterburner_fuel: parseFloat(document.getElementById('afterburner-fuel').value),
-                    compressor_pr: parseFloat(document.getElementById('compressor-pr').value),
-                    fuel_flow: parseFloat(document.getElementById('fuel-flow').value),
-                    air_flow: parseFloat(document.getElementById('air-flow').value),
-                    compressor_eff: parseFloat(document.getElementById('compressor-eff').value),
-                    turbine_eff: parseFloat(document.getElementById('turbine-eff').value),
-                    nozzle_eff: parseFloat(document.getElementById('nozzle-eff').value),
-                    combustor_eff: parseFloat(document.getElementById('combustor-eff').value),
-                    altitude: 0,
-                    windspeed: 0,
-                    mach: 0,
-                    afterburner_mode: afterburnerActive
-                };
+            // Step 2: Get all slider values
+            const rpm = parseFloat(document.getElementById('rpm').value);
+            const fuelAirRatio = parseFloat(document.getElementById('fuel-air-ratio').value);
+            const afterburnerFuel = parseFloat(document.getElementById('afterburner-fuel').value);
+            const compressorPr = parseFloat(document.getElementById('compressor-pr').value);
+            const fuelFlow = parseFloat(document.getElementById('fuel-flow').value);
+            const airFlow = parseFloat(document.getElementById('air-flow').value);
+            const compressorEff = parseFloat(document.getElementById('compressor-eff').value);
+            const turbineEff = parseFloat(document.getElementById('turbine-eff').value);
+            const nozzleEff = parseFloat(document.getElementById('nozzle-eff').value);
+            const combustorEff = parseFloat(document.getElementById('combustor-eff').value);
+            
+            console.log('📊 Current Values:', { rpm, fuelAirRatio, compressorPr, fuelFlow, airFlow });
+            
+            // Step 3: Send to backend
+            const requestData = {
+                rpm: rpm,
+                fuel_air_ratio: fuelAirRatio,
+                afterburner_fuel: afterburnerFuel,
+                compressor_pr: compressorPr,
+                fuel_flow: fuelFlow,
+                air_flow: airFlow,
+                compressor_eff: compressorEff,
+                turbine_eff: turbineEff,
+                nozzle_eff: nozzleEff,
+                combustor_eff: combustorEff,
+                altitude: 0,
+                windspeed: 0,
+                mach: 0,
+                afterburner_mode: afterburnerActive
+            };
+            
+            console.log('📤 Sending request...');
+            
+            fetch('/api/simulate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestData)
+            })
+            .then(response => {
+                console.log('📥 Got response, status:', response.status);
+                return response.json();
+            })
+            .then(data => {
+                console.log('✅ Got data:', data);
                 
-                console.log('📤 Sending to backend:', params);
+                // Update the performance metrics DIRECTLY
+                document.getElementById('metric-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
+                document.getElementById('metric-efficiency').textContent = data.efficiency.toFixed(1) + '%';
+                document.getElementById('metric-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
+                document.getElementById('metric-sfc').textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
                 
-                const response = await fetch('/api/simulate', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(params)
-                });
+                console.log('✅ UI UPDATED!');
                 
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-                
-                const data = await response.json();
-                console.log('📥 Received from backend:', data);
-                
-                if (data.error) {
-                    console.error('Backend error:', data.error);
-                    return;
-                }
-                
-                // Store data globally
+                // Store for animation
                 currentData = data;
                 window.currentEngineData = data;
                 
-                // Update all displays
-                refreshPerformanceMetrics(data);
+                // Update other displays
                 updateOverlayDisplays(data);
                 checkWarnings(data);
                 animateEngine();
-                
                 updateStatus('Engine Running', true);
-                engineRunning = true;
-                
-            } catch (error) {
-                console.error('❌ Fetch error:', error);
+            })
+            .catch(error => {
+                console.error('❌ ERROR:', error);
                 updateStatus('Connection Error', false);
-            }
+            });
         }
         
         // Update all value displays
@@ -1438,40 +1444,12 @@
             document.getElementById('combustor-eff-value').textContent = Math.round(combustorEff * 100) + '%';
         }
         
-        // Refresh performance metrics - NEW SIMPLIFIED VERSION
-        function refreshPerformanceMetrics(data) {
-            console.log('🔄 Refreshing performance metrics...');
-            
-            if (!data) {
-                console.error('No data provided to refreshPerformanceMetrics');
-                return;
-            }
-            
-            // Calculate display values
-            const thrustKN = (data.thrust / 1000).toFixed(1);
-            const efficiencyPercent = data.efficiency.toFixed(1);
-            const tempCelsius = Math.round(data.exhaust_temp - 273.15);
-            const sfcValue = (data.fuel_consumption * 1000).toFixed(2);
-            
-            console.log('📊 Updating UI with:', { thrustKN, efficiencyPercent, tempCelsius, sfcValue });
-            
-            // Direct DOM updates - no animation, just set the values
-            const thrustEl = document.getElementById('metric-thrust');
-            const effEl = document.getElementById('metric-efficiency');
-            const tempEl = document.getElementById('metric-temp');
-            const sfcEl = document.getElementById('metric-sfc');
-            
-            if (thrustEl) thrustEl.textContent = thrustKN + ' kN';
-            if (effEl) effEl.textContent = efficiencyPercent + '%';
-            if (tempEl) tempEl.textContent = tempCelsius + '°C';
-            if (sfcEl) sfcEl.textContent = sfcValue + ' g/kN·s';
-            
-            console.log('✅ Metrics updated!');
-        }
-        
-        // Legacy function for compatibility
+        // Legacy function for compatibility (used by preset loading)
         function updatePerformanceDisplays(data) {
-            refreshPerformanceMetrics(data);
+            document.getElementById('metric-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
+            document.getElementById('metric-efficiency').textContent = data.efficiency.toFixed(1) + '%';
+            document.getElementById('metric-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
+            document.getElementById('metric-sfc').textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
         }
         
         // Update overlay displays
@@ -1549,7 +1527,7 @@
                     }
                 }
                 
-                await fetchEngineData();
+                updateEngine();
                 
             } catch (error) {
                 console.error('Error loading preset:', error);
