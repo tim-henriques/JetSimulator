@@ -1432,21 +1432,33 @@
             });
         }
         
-        // Update all value displays
+        // Update all value displays AND sync Basic → Advanced
         function updateValueDisplays() {
-            // Update Basic tab displays
+            // Get Basic tab values
             const rpm = parseFloat(document.getElementById('rpm').value);
             const fuelAirRatio = parseFloat(document.getElementById('fuel-air-ratio').value);
             const afterburnerFuel = parseFloat(document.getElementById('afterburner-fuel').value);
             
+            // Update Basic tab displays
             document.getElementById('rpm-value').textContent = rpm + ' RPM';
             document.getElementById('fuel-air-value').textContent = fuelAirRatio.toFixed(3);
             document.getElementById('afterburner-fuel-value').textContent = afterburnerFuel.toFixed(1) + ' kg/s';
             
-            // Update Advanced tab displays (read current values, don't overwrite)
-            const compressorPr = parseFloat(document.getElementById('compressor-pr').value);
-            const fuelFlow = parseFloat(document.getElementById('fuel-flow').value);
+            // CALCULATE Advanced tab values from Basic tab
+            // Compressor PR increases with RPM (4:1 at idle, 12:1 at cruise, 25:1 at max)
+            const compressorPr = 4 + (rpm - 1000) / 14000 * 21;  // Linear relationship
+            document.getElementById('compressor-pr').value = compressorPr;
+            
+            // Get air flow (read current value)
             const airFlow = parseFloat(document.getElementById('air-flow').value);
+            
+            // Fuel flow = air flow * fuel-air ratio
+            const fuelFlow = airFlow * fuelAirRatio;
+            document.getElementById('fuel-flow').value = fuelFlow;
+            
+            console.log(`🔄 Synced: RPM=${rpm} → CompressorPR=${compressorPr.toFixed(1)}, FAR=${fuelAirRatio} → FuelFlow=${fuelFlow.toFixed(2)}`);
+            
+            // Update Advanced tab displays
             const compressorEff = parseFloat(document.getElementById('compressor-eff').value);
             const turbineEff = parseFloat(document.getElementById('turbine-eff').value);
             const nozzleEff = parseFloat(document.getElementById('nozzle-eff').value);
