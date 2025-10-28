@@ -1025,13 +1025,25 @@
         
         // Initialize everything
         window.addEventListener('load', function() {
+            console.log('🚀 Page loaded, initializing...');
             initializeViewer();
             initializeCharts();
             
+            // Test: Update displays with dummy data immediately
+            console.log('🧪 Testing display update with dummy data...');
+            updatePerformanceDisplays({
+                thrust: 15000,
+                efficiency: 25.5,
+                exhaust_temp: 900 + 273.15,
+                fuel_consumption: 0.05,
+                afterburner_active: false
+            });
+            
             // Auto-load idle preset on startup
             setTimeout(() => {
+                console.log('📥 Loading idle preset...');
                 loadPreset('idle');
-            }, 100);
+            }, 500);
             
             setInterval(updateCharts, 1000); // Update charts every second
         });
@@ -1469,6 +1481,14 @@
         
         // Update performance metrics with new clean display and animations
         function updatePerformanceDisplays(data) {
+            console.log('🎯 updatePerformanceDisplays called!');
+            
+            // Validate data
+            if (!data || typeof data.thrust === 'undefined') {
+                console.error('❌ Invalid data received:', data);
+                return;
+            }
+            
             // Debug: Log what we're receiving
             console.log('📊 Performance Data:', {
                 thrust_N: data.thrust,
@@ -1483,6 +1503,11 @@
             // Helper function to animate value updates
             function animateValue(elementId, newValue) {
                 const element = document.getElementById(elementId);
+                if (!element) {
+                    console.error('❌ Element not found:', elementId);
+                    return;
+                }
+                console.log(`✅ Updating ${elementId} to: ${newValue}`);
                 element.style.transform = 'scale(1.1)';
                 element.style.color = '#00e5ff';
                 element.textContent = newValue;
@@ -1498,6 +1523,8 @@
             animateValue('metric-efficiency', data.efficiency.toFixed(1) + '%');
             animateValue('metric-temp', Math.round(data.exhaust_temp - 273.15) + '°C');
             animateValue('metric-sfc', (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s');
+            
+            console.log('✅ Performance displays updated!');
         }
         
         // Update overlay displays
