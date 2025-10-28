@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🚀 Turbojet Engine Simulator (Brayton Cycle)</title>
+    <title>🚀 Turbojet Engine Simulator (Based on J57/J79)</title>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
@@ -818,7 +818,7 @@
         <div class="controls-panel">
             <div class="panel-header">
                 <h1>🚀 Turbojet Engine Controls</h1>
-                <p>Real-time Brayton Cycle Simulation</p>
+                <p>Based on J57/J79 • Brayton Cycle Simulation</p>
             </div>
             
             <div class="tabs-container">
@@ -1027,11 +1027,10 @@
         window.addEventListener('load', function() {
             initializeViewer();
             initializeCharts();
-            updateValueDisplays(); // Initialize all display values
             
-            // Give the page a moment to fully load, then run first simulation
+            // Auto-load idle preset on startup
             setTimeout(() => {
-                updateEngine();
+                loadPreset('idle');
             }, 100);
             
             setInterval(updateCharts, 1000); // Update charts every second
