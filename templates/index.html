@@ -844,7 +844,7 @@
                     <div class="section-title">🔄 Engine RPM</div>
                     <div class="control-group">
                         <div class="slider-container">
-                            <input type="range" id="rpm" min="1000" max="15000" value="8000" step="100" oninput="updateEngine()">
+                            <input type="range" id="rpm" min="1000" max="15000" value="8000" step="100" oninput="updateValueDisplays(); updateEngine()">
                             <div class="value-display">
                                 <span>1,000</span>
                                 <span class="current-value" id="rpm-value">8,000 RPM</span>
@@ -858,7 +858,7 @@
                     <div class="section-title">⛽ Fuel-Air Ratio</div>
                     <div class="control-group">
                         <div class="slider-container">
-                            <input type="range" id="fuel-air-ratio" min="0.01" max="0.08" value="0.03" step="0.001" oninput="updateEngine()">
+                            <input type="range" id="fuel-air-ratio" min="0.01" max="0.08" value="0.03" step="0.001" oninput="updateValueDisplays(); updateEngine()">
                             <div class="value-display">
                                 <span>0.01</span>
                                 <span class="current-value" id="fuel-air-value">0.030</span>
@@ -895,7 +895,7 @@
                     <div class="control-group">
                         <label>Compressor Pressure Ratio</label>
                         <div class="slider-container">
-                            <input type="range" id="compressor-pr" min="4" max="35" value="12" step="0.5" oninput="updateEngine()">
+                            <input type="range" id="compressor-pr" min="4" max="35" value="12" step="0.5" oninput="updateValueDisplays(); updateEngine()">
                             <div class="value-display">
                                 <span>4:1</span>
                                 <span class="current-value" id="compressor-pr-value">12.0:1</span>
@@ -907,7 +907,7 @@
                     <div class="control-group">
                         <label>Fuel Flow Rate</label>
                         <div class="slider-container">
-                            <input type="range" id="fuel-flow" min="0.1" max="8" value="1.5" step="0.1" oninput="updateEngine()">
+                            <input type="range" id="fuel-flow" min="0.1" max="8" value="1.5" step="0.1" oninput="updateValueDisplays(); updateEngine()">
                             <div class="value-display">
                                 <span>0.1 kg/s</span>
                                 <span class="current-value" id="fuel-flow-value">1.5 kg/s</span>
@@ -1336,8 +1336,24 @@
             updateEngine();
         }
         
+        // Debounce timer for slider updates
+        let updateTimer = null;
+        
         // Update engine simulation
         async function updateEngine() {
+            // Clear any pending update
+            if (updateTimer) {
+                clearTimeout(updateTimer);
+            }
+            
+            // Debounce: wait 100ms after last slider movement
+            updateTimer = setTimeout(async () => {
+                await performEngineUpdate();
+            }, 100);
+        }
+        
+        // Perform the actual engine update
+        async function performEngineUpdate() {
             // Get all parameter values from Basic tab
             const rpm = parseFloat(document.getElementById('rpm').value);
             const fuelAirRatio = parseFloat(document.getElementById('fuel-air-ratio').value);
@@ -1352,8 +1368,18 @@
             const nozzleEff = parseFloat(document.getElementById('nozzle-eff').value);
             const combustorEff = parseFloat(document.getElementById('combustor-eff').value);
             
+            // Debug: Log slider values
+            console.log('🎛️ Slider Values:', {
+                rpm, fuelAirRatio, afterburnerFuel,
+                compressorPr, fuelFlow, airFlow,
+                compressorEff, turbineEff, nozzleEff, combustorEff,
+                afterburnerActive
+            });
+            
             // Update all value displays
             updateValueDisplays();
+            
+            console.log('🚀 Calling /api/simulate...');
             
             try {
                 const response = await fetch('/api/simulate', {
@@ -1549,7 +1575,7 @@
                     }
                 }
                 
-                await updateEngine();
+                await performEngineUpdate();
                 
             } catch (error) {
                 console.error('Error loading preset:', error);
