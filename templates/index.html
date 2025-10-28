@@ -978,8 +978,8 @@
                 </div>
             </div>
             
-            <!-- Performance Metrics Section -->
-            <div class="metrics-container">
+            <!-- Performance Metrics Section - TEMPORARILY REMOVED FOR TESTING -->
+            <!-- <div class="metrics-container">
                 <h3 class="metrics-title">📊 Engine Performance</h3>
                 <div class="metrics-grid">
                     <div class="metric-card">
@@ -1004,7 +1004,7 @@
                     <div class="warning-title">⚠️ Engine Warning</div>
                     <div class="warning-text" id="warning-text">High temperature detected</div>
                 </div>
-            </div>
+            </div> -->
         </div>
     </div>
 
@@ -1392,12 +1392,13 @@
                 console.log('✅ Got data:', data);
                 
                 // Update the performance metrics DIRECTLY
-                document.getElementById('metric-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
-                document.getElementById('metric-efficiency').textContent = data.efficiency.toFixed(1) + '%';
-                document.getElementById('metric-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
-                document.getElementById('metric-sfc').textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
+                // TEMPORARILY DISABLED - elements are commented out
+                // document.getElementById('metric-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
+                // document.getElementById('metric-efficiency').textContent = data.efficiency.toFixed(1) + '%';
+                // document.getElementById('metric-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
+                // document.getElementById('metric-sfc').textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
                 
-                console.log('✅ UI UPDATED!');
+                console.log('✅ Data received (metrics display disabled for testing)');
                 
                 // Store for animation
                 currentData = data;
@@ -1446,10 +1447,12 @@
         
         // Legacy function for compatibility (used by preset loading)
         function updatePerformanceDisplays(data) {
-            document.getElementById('metric-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
-            document.getElementById('metric-efficiency').textContent = data.efficiency.toFixed(1) + '%';
-            document.getElementById('metric-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
-            document.getElementById('metric-sfc').textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
+            // TEMPORARILY DISABLED - elements are commented out
+            // document.getElementById('metric-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
+            // document.getElementById('metric-efficiency').textContent = data.efficiency.toFixed(1) + '%';
+            // document.getElementById('metric-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
+            // document.getElementById('metric-sfc').textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
+            console.log('updatePerformanceDisplays called (disabled for testing)');
         }
         
         // Update overlay displays
