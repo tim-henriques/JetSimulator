@@ -35,7 +35,7 @@ class EngineFlowAnimator {
     setupCanvas() {
         // Make sure canvas is in the container
         if (!this.canvas.parentElement) {
-            this.container.appendChild(this.canvas);
+        this.container.appendChild(this.canvas);
         }
         
         this.resize();
