@@ -102,6 +102,13 @@
             border-radius: 2px;
         }
         
+        .legend-separator {
+            width: 1px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.3);
+            margin: 0 5px;
+        }
+        
         /* Engine animations */
         @keyframes flowAnimation {
             0% { stroke-dashoffset: 0; }
@@ -738,6 +745,23 @@
                         <div class="legend-item">
                             <div class="legend-color" style="background: #ff3333;"></div>
                             <span>Hot Gas</span>
+                        </div>
+                        <div class="legend-separator"></div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #00ff00;"></div>
+                            <span>Slow (0-200 m/s)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ffff00;"></div>
+                            <span>Medium (200-400)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ff8800;"></div>
+                            <span>Fast (400-600)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ff0000;"></div>
+                            <span>Very Fast (600+)</span>
                         </div>
                     </div>
                 </div>

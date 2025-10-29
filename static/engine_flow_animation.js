@@ -767,55 +767,9 @@ class EngineFlowAnimator {
             return alive;
         });
         
-        // Draw legend
-        this.drawLegend();
+        // Legend is now in HTML, not drawn on canvas
         
         this.animationId = requestAnimationFrame(() => this.animate(latestData));
-    }
-
-    drawLegend() {
-        const legendX = this.width - 160;
-        const legendY = this.height - 140;  // Moved to bottom
-        const legendW = 150;
-        const legendH = 120;
-        
-        this.ctx.save();
-        
-        // Background
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
-        this.ctx.fillRect(legendX, legendY, legendW, legendH);
-        this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-        this.ctx.strokeRect(legendX, legendY, legendW, legendH);
-        
-        // Title
-        this.ctx.fillStyle = '#00d4ff';
-        this.ctx.font = 'bold 12px Arial';
-        this.ctx.fillText('Flow Velocity', legendX + 10, legendY + 20);
-        
-        // Legend items
-        const items = [
-            { label: 'Slow (0-200 m/s)', color: this.getVelocityColor(100) },
-            { label: 'Medium (200-400)', color: this.getVelocityColor(300) },
-            { label: 'Fast (400-600)', color: this.getVelocityColor(500) },
-            { label: 'Very Fast (600+)', color: this.getVelocityColor(700) }
-        ];
-        
-        this.ctx.font = '10px Arial';
-        items.forEach((item, i) => {
-            const y = legendY + 40 + i * 20;
-            
-            // Color box
-            this.ctx.fillStyle = item.color;
-            this.ctx.fillRect(legendX + 10, y - 8, 20, 12);
-            this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-            this.ctx.strokeRect(legendX + 10, y - 8, 20, 12);
-            
-            // Label
-            this.ctx.fillStyle = 'white';
-            this.ctx.fillText(item.label, legendX + 35, y);
-        });
-        
-        this.ctx.restore();
     }
 
     start() {
