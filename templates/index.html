@@ -769,20 +769,6 @@
                     <div class="status-dot" id="status-dot"></div>
                     <span id="status-text">Engine Off</span>
                 </div>
-                <div class="performance-overlay">
-                    <div class="overlay-item">
-                        <span class="overlay-label">Thrust:</span>
-                        <span class="overlay-value" id="overlay-thrust">0 kN</span>
-                    </div>
-                    <div class="overlay-item">
-                        <span class="overlay-label">RPM:</span>
-                        <span class="overlay-value" id="overlay-rpm">0</span>
-                    </div>
-                    <div class="overlay-item">
-                        <span class="overlay-label">Temp:</span>
-                        <span class="overlay-value" id="overlay-temp">0°C</span>
-                    </div>
-                </div>
             </div>
             
             <div class="charts-container">
@@ -1322,7 +1308,6 @@
                 window.currentEngineData = data;
                 
                 // Update other displays
-                updateOverlayDisplays(data);
                 checkWarnings(data);
                 animateEngine();
                 updateStatus('Engine Running', true);
@@ -1378,12 +1363,6 @@
             console.log('updatePerformanceDisplays: Updated all metrics');
         }
         
-        // Update overlay displays
-        function updateOverlayDisplays(data) {
-            document.getElementById('overlay-thrust').textContent = (data.thrust / 1000).toFixed(1) + ' kN';
-            document.getElementById('overlay-rpm').textContent = document.getElementById('rpm').value;
-            document.getElementById('overlay-temp').textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
-        }
         
         // Check for warnings
         function checkWarnings(data) {
