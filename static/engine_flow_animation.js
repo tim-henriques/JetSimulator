@@ -775,7 +775,7 @@ class EngineFlowAnimator {
 
     drawLegend() {
         const legendX = this.width - 160;
-        const legendY = 20;
+        const legendY = this.height - 140;  // Moved to bottom
         const legendW = 150;
         const legendH = 120;
         
