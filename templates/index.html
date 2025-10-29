@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🚀 Turbojet Engine Simulator (Based on J57/J79)</title>
+    <title>Turbojet Engine Simulator (Based on J57/J79)</title>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         * {
             margin: 0;
@@ -14,11 +15,13 @@
         }
         
         body {
-            font-family: 'Segoe UI', 'Inter', Arial, sans-serif;
-            background: linear-gradient(135deg, #0a0a0a, #1a1a2e, #16213e, #0f3460);
-            color: white;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Roboto', Arial, sans-serif;
+            background: linear-gradient(135deg, #0f0f0f 0%, #1a1a2e 50%, #0f3460 100%);
+            color: #e8e8e8;
             overflow: hidden;
             height: 100vh;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
         
         .main-container {
@@ -40,16 +43,22 @@
         }
         
         .viewer-container {
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 20px;
+            background: rgba(10, 10, 20, 0.6);
+            border-radius: 16px;
             overflow: hidden;
-            backdrop-filter: blur(15px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
             position: relative;
             height: calc(60vh - 40px);
             max-height: 400px;
             min-height: 300px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .viewer-container:hover {
+            border-color: rgba(0, 212, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 212, 255, 0.1);
         }
         
         .engine-cross-section {
@@ -134,7 +143,7 @@
         .charts-container {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 15px;
+            gap: 12px;
             height: calc(40vh - 60px);
             max-height: 280px;
             min-height: 200px;
@@ -142,24 +151,32 @@
         }
         
         .chart-panel {
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 15px;
-            padding: 15px;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(10, 10, 20, 0.6);
+            border-radius: 12px;
+            padding: 16px;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
             height: 100%;
             overflow: hidden;
             display: flex;
             flex-direction: column;
+            transition: all 0.3s ease;
+        }
+        
+        .chart-panel:hover {
+            border-color: rgba(0, 212, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0, 212, 255, 0.1);
         }
         
         .chart-title {
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             font-weight: 600;
-            margin-bottom: 10px;
+            margin-bottom: 12px;
             color: #00d4ff;
             text-align: center;
             flex-shrink: 0;
+            letter-spacing: 0.5px;
         }
         
         .chart-panel canvas {
@@ -170,13 +187,31 @@
         }
         
         .controls-panel {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(15px);
-            border-radius: 20px;
-            padding: 25px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(10, 10, 20, 0.6);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
             overflow-y: auto;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        
+        .controls-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .controls-panel::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        
+        .controls-panel::-webkit-scrollbar-thumb {
+            background: rgba(0, 212, 255, 0.3);
+            border-radius: 4px;
+        }
+        
+        .controls-panel::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 212, 255, 0.5);
         }
         
         .panel-header {
@@ -233,55 +268,59 @@
         
         .control-group input[type="range"] {
             width: 100%;
-            height: 10px;
-            border-radius: 5px;
-            background: linear-gradient(90deg, rgba(0, 212, 255, 0.2), rgba(0, 212, 255, 0.4));
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(0, 212, 255, 0.15);
             outline: none;
             -webkit-appearance: none;
             appearance: none;
             cursor: pointer;
-            border: 1px solid rgba(0, 212, 255, 0.3);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            transition: all 0.2s ease;
+        }
+        
+        .control-group input[type="range"]:hover {
+            background: rgba(0, 212, 255, 0.2);
         }
         
         .control-group input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
-            width: 24px;
-            height: 24px;
+            width: 18px;
+            height: 18px;
             border-radius: 50%;
             background: linear-gradient(135deg, #00d4ff, #0099cc);
             cursor: pointer;
-            box-shadow: 0 0 15px rgba(0, 212, 255, 0.6), 0 4px 12px rgba(0, 0, 0, 0.3);
-            transition: all 0.3s ease;
-            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 2px 8px rgba(0, 212, 255, 0.4), 0 0 0 2px rgba(0, 212, 255, 0.2);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid rgba(255, 255, 255, 0.9);
         }
         
         .control-group input[type="range"]::-webkit-slider-thumb:hover {
-            transform: scale(1.15);
-            box-shadow: 0 0 25px rgba(0, 212, 255, 0.9), 0 6px 20px rgba(0, 0, 0, 0.4);
-            background: linear-gradient(135deg, #00e5ff, #00b8d4);
+            transform: scale(1.2);
+            box-shadow: 0 4px 12px rgba(0, 212, 255, 0.6), 0 0 0 3px rgba(0, 212, 255, 0.3);
         }
         
         .control-group input[type="range"]::-webkit-slider-thumb:active {
-            transform: scale(1.05);
+            transform: scale(1.1);
         }
         
         /* Firefox slider styles */
         .control-group input[type="range"]::-moz-range-thumb {
-            width: 24px;
-            height: 24px;
+            width: 18px;
+            height: 18px;
             border-radius: 50%;
             background: linear-gradient(135deg, #00d4ff, #0099cc);
             cursor: pointer;
-            box-shadow: 0 0 15px rgba(0, 212, 255, 0.6);
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0, 212, 255, 0.4);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            transition: all 0.2s ease;
         }
         
         .control-group input[type="range"]::-moz-range-track {
-            height: 10px;
-            border-radius: 5px;
-            background: linear-gradient(90deg, rgba(0, 212, 255, 0.2), rgba(0, 212, 255, 0.4));
-            border: 1px solid rgba(0, 212, 255, 0.3);
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(0, 212, 255, 0.15);
+            border: 1px solid rgba(0, 212, 255, 0.2);
         }
         
         .value-display {
@@ -349,32 +388,58 @@
         }
         
         .preset-btn {
-            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(0, 153, 204, 0.1));
-            border: 1px solid rgba(0, 212, 255, 0.3);
-            color: white;
-            padding: 10px 12px;
-            border-radius: 10px;
+            background: rgba(0, 212, 255, 0.08);
+            border: 1.5px solid rgba(0, 212, 255, 0.25);
+            color: #e8e8e8;
+            padding: 12px 16px;
+            border-radius: 8px;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             font-weight: 500;
             font-size: 0.85rem;
             text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .preset-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(0, 212, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.4s, height 0.4s;
+        }
+        
+        .preset-btn:hover::before {
+            width: 300px;
+            height: 300px;
         }
         
         .preset-btn:hover {
-            background: linear-gradient(135deg, rgba(0, 212, 255, 0.3), rgba(0, 153, 204, 0.3));
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(0, 212, 255, 0.2);
+            background: rgba(0, 212, 255, 0.15);
+            border-color: rgba(0, 212, 255, 0.4);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 212, 255, 0.2);
         }
         
         .preset-btn.military {
-            border-color: rgba(255, 107, 107, 0.5);
-            background: linear-gradient(135deg, rgba(255, 107, 107, 0.1), rgba(255, 142, 142, 0.1));
+            border-color: rgba(255, 107, 107, 0.25);
+            background: rgba(255, 107, 107, 0.08);
+        }
+        
+        .preset-btn.military::before {
+            background: rgba(255, 107, 107, 0.2);
         }
         
         .preset-btn.military:hover {
-            background: linear-gradient(135deg, rgba(255, 107, 107, 0.3), rgba(255, 142, 142, 0.3));
-            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.2);
+            background: rgba(255, 107, 107, 0.15);
+            border-color: rgba(255, 107, 107, 0.4);
+            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.2);
         }
         
         .performance-display {
@@ -470,35 +535,6 @@
             font-family: 'Courier New', monospace;
         }
         
-        .status-overlay {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            background: rgba(0, 0, 0, 0.8);
-            padding: 12px 18px;
-            border-radius: 25px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        
-        .status-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background: #ff4444;
-            animation: pulse 2s infinite;
-        }
-        
-        .status-dot.running {
-            background: #44ff44;
-        }
-        
-        .status-dot.warning {
-            background: #ffaa00;
-        }
         
         .performance-overlay {
             position: absolute;
@@ -765,27 +801,23 @@
                         </div>
                     </div>
                 </div>
-                <div class="status-overlay">
-                    <div class="status-dot" id="status-dot"></div>
-                    <span id="status-text">Engine Off</span>
-                </div>
             </div>
             
             <div class="charts-container">
                 <div class="chart-panel">
-                    <div class="chart-title">📈 Thrust History</div>
+                    <div class="chart-title"><i class="fas fa-chart-area"></i> Thrust History</div>
                     <canvas id="thrustChart"></canvas>
                 </div>
                 <div class="chart-panel">
-                    <div class="chart-title">🌡️ Temperature Monitoring</div>
+                    <div class="chart-title"><i class="fas fa-thermometer-half"></i> Temperature Monitoring</div>
                     <canvas id="tempChart"></canvas>
                 </div>
                 <div class="chart-panel">
-                    <div class="chart-title">⚡ Efficiency Tracking</div>
+                    <div class="chart-title"><i class="fas fa-percentage"></i> Efficiency Tracking</div>
                     <canvas id="efficiencyChart"></canvas>
                 </div>
                 <div class="chart-panel">
-                    <div class="chart-title">🔥 Component Status</div>
+                    <div class="chart-title"><i class="fas fa-cogs"></i> Component Status</div>
                     <canvas id="componentChart"></canvas>
                 </div>
             </div>
@@ -793,25 +825,23 @@
         
         <div class="controls-panel">
             <div class="panel-header">
-                <h1>🚀 Turbojet Engine Controls</h1>
-                <p>Based on J57/J79 • Brayton Cycle Simulation</p>
+                <h1><i class="fas fa-rocket"></i> Turbojet Engine Controls</h1>
+                <p>Based on J57/J79 • Brayton Cycle Simulation • Ground Level (0m)</p>
             </div>
             
             <!-- Engine Controls - Single Panel -->
             <div class="control-section">
-                <div class="section-title">🎯 Quick Presets</div>
+                <div class="section-title"><i class="fas fa-sliders-h"></i> Quick Presets</div>
                 <div class="preset-grid">
-                    <button class="preset-btn" onclick="loadPreset('idle')">🔵 Idle</button>
-                    <button class="preset-btn" onclick="loadPreset('cruise')">✈️ Cruise</button>
-                    <button class="preset-btn" onclick="loadPreset('takeoff')">🚀 Takeoff</button>
-                    <button class="preset-btn military" onclick="loadPreset('afterburner')">🔥 Military</button>
-                    <button class="preset-btn" onclick="loadPreset('supercruise')">⚡ Supercruise</button>
-                    <button class="preset-btn military" onclick="loadPreset('combat')">💥 Combat</button>
+                    <button class="preset-btn" onclick="loadPreset('idle')"><i class="fas fa-circle"></i> Idle</button>
+                    <button class="preset-btn" onclick="loadPreset('takeoff')"><i class="fas fa-plane-departure"></i> Takeoff</button>
+                    <button class="preset-btn military" onclick="loadPreset('afterburner')"><i class="fas fa-fire"></i> Military</button>
+                    <button class="preset-btn military" onclick="loadPreset('combat')"><i class="fas fa-fighter-jet"></i> Combat</button>
                 </div>
             </div>
             
             <div class="control-section">
-                <div class="section-title">🔄 Engine RPM</div>
+                <div class="section-title"><i class="fas fa-tachometer-alt"></i> Engine RPM</div>
                 <div class="control-group">
                     <div class="slider-container">
                         <input type="range" id="rpm" min="1000" max="15000" value="8000" step="100" oninput="updateValueDisplays(); updateEngine()">
@@ -825,7 +855,7 @@
             </div>
             
             <div class="control-section">
-                <div class="section-title">⛽ Fuel-Air Ratio</div>
+                <div class="section-title"><i class="fas fa-gas-pump"></i> Fuel-Air Ratio</div>
                 <div class="control-group">
                     <div class="slider-container">
                         <input type="range" id="fuel-air-ratio" min="0.01" max="0.08" value="0.03" step="0.001" oninput="updateValueDisplays(); updateEngine()">
@@ -839,7 +869,7 @@
             </div>
             
             <div class="control-section">
-                <div class="section-title">💨 Air Flow Rate</div>
+                <div class="section-title"><i class="fas fa-wind"></i> Air Flow Rate</div>
                 <div class="control-group">
                     <div class="slider-container">
                         <input type="range" id="air-flow" min="10" max="200" value="50" step="5" oninput="updateValueDisplays(); updateEngine()">
@@ -852,8 +882,11 @@
                 </div>
             </div>
             
+            <!-- Hidden altitude input for backend -->
+            <input type="hidden" id="altitude" value="0">
+            
             <div class="control-section">
-                <div class="section-title">🔥 Afterburner</div>
+                <div class="section-title"><i class="fas fa-fire-alt"></i> Afterburner</div>
                 <div class="toggle-switch">
                     <label>Afterburner Mode</label>
                     <div class="switch" id="afterburner-switch" onclick="toggleAfterburner()"></div>
@@ -881,7 +914,7 @@
             
             <!-- Performance Metrics Section -->
             <div class="metrics-container">
-                <h3 class="metrics-title">📊 Engine Performance</h3>
+                <h3 class="metrics-title"><i class="fas fa-chart-line"></i> Engine Performance</h3>
                 <div class="metrics-grid">
                     <div class="metric-card">
                         <span class="metric-label">Thrust</span>
@@ -926,7 +959,7 @@
         
         // Initialize everything
         window.addEventListener('load', function() {
-            console.log('🚀 Page loaded, initializing...');
+            console.log('Page loaded, initializing...');
             initializeViewer();
             initializeCharts();
             
@@ -942,7 +975,6 @@
         // Initialize Engine Cross-Section Visualization
         function initializeViewer() {
             console.log('Engine cross-section visualization initialized');
-            updateStatus('Engine Ready', true);
             animateEngine();
         }
         
@@ -1284,9 +1316,12 @@
             const nozzleEff = parseFloat(document.getElementById('nozzle-eff').value);
             const combustorEff = parseFloat(document.getElementById('combustor-eff').value);
             
-            console.log('📊 Current Values:', { rpm, fuelAirRatio, compressorPr, fuelFlow, airFlow });
+            console.log('Current Values:', { rpm, fuelAirRatio, compressorPr, fuelFlow, airFlow });
             
             // Step 3: Send to backend
+            // Get altitude from slider
+            const altitude = parseFloat(document.getElementById('altitude').value);
+            
             const requestData = {
                 rpm: rpm,
                 fuel_air_ratio: fuelAirRatio,
@@ -1298,7 +1333,7 @@
                 turbine_eff: turbineEff,
                 nozzle_eff: nozzleEff,
                 combustor_eff: combustorEff,
-                altitude: 0,
+                altitude: altitude,
                 windspeed: 0,
                 mach: 0,
                 afterburner_mode: afterburnerActive
@@ -1350,11 +1385,9 @@
                 // Update other displays
                 checkWarnings(data);
                 animateEngine();
-                updateStatus('Engine Running', true);
             })
             .catch(error => {
-                console.error('❌ ERROR:', error);
-                updateStatus('Connection Error', false);
+                console.error('ERROR:', error);
             });
         }
         
@@ -1366,7 +1399,7 @@
             const afterburnerFuel = parseFloat(document.getElementById('afterburner-fuel').value);
             
             // Update Basic tab displays
-            document.getElementById('rpm-value').textContent = rpm + ' RPM';
+            document.getElementById('rpm-value').textContent = rpm.toLocaleString() + ' RPM';
             document.getElementById('fuel-air-value').textContent = fuelAirRatio.toFixed(3);
             document.getElementById('afterburner-fuel-value').textContent = afterburnerFuel.toFixed(1) + ' kg/s';
             
@@ -1382,7 +1415,7 @@
             const fuelFlow = airFlow * fuelAirRatio;
             document.getElementById('fuel-flow').value = fuelFlow;
             
-            console.log(`🔄 Synced: RPM=${rpm} → CompressorPR=${compressorPr.toFixed(1)}, FAR=${fuelAirRatio} → FuelFlow=${fuelFlow.toFixed(2)}`);
+            console.log(`Synced: RPM=${rpm} → CompressorPR=${compressorPr.toFixed(1)}, FAR=${fuelAirRatio} → FuelFlow=${fuelFlow.toFixed(2)}`);
             
             // Update Advanced tab display (only Air Flow Rate is visible now)
             document.getElementById('air-flow-value').textContent = airFlow.toFixed(1) + ' kg/s';
@@ -1413,23 +1446,22 @@
             
             // Check if afterburner is hitting temperature limit
             if (data.afterburner_active && data.afterburner_temp_limited) {
-                warnings.push('⚠️ AFTERBURNER TEMP LIMIT - Reduce fuel-air ratio for better performance');
+                warnings.push('AFTERBURNER TEMP LIMIT - Reduce fuel-air ratio for better performance');
             }
             
             if (data.exhaust_temp > 1800) {
-                warnings.push('🌡️ Extreme exhaust temperature detected');
+                warnings.push('Extreme exhaust temperature detected');
             }
             if (data.thrust > 100000) {
-                warnings.push('🚀 Maximum thrust exceeded');
+                warnings.push('Maximum thrust exceeded');
             }
             if (data.afterburner_active && data.fuel_consumption > 5) {
-                warnings.push('⛽ High fuel consumption in afterburner mode');
+                warnings.push('High fuel consumption in afterburner mode');
             }
             
             if (warnings.length > 0) {
                 warningPanel.classList.add('show');
                 warningText.textContent = warnings[0];
-                updateStatus('Engine Warning', 'warning');
             } else {
                 warningPanel.classList.remove('show');
             }
@@ -1469,6 +1501,7 @@
                 if (preset.compressor_pr) document.getElementById('compressor-pr').value = preset.compressor_pr;
                 if (preset.fuel_flow) document.getElementById('fuel-flow').value = preset.fuel_flow;
                 if (preset.air_flow) document.getElementById('air-flow').value = preset.air_flow;
+                if (preset.altitude !== undefined) document.getElementById('altitude').value = preset.altitude;
                 
                 // Handle afterburner mode
                 if (preset.afterburner_mode !== undefined) {
@@ -1477,6 +1510,8 @@
                     }
                 }
                 
+                // Update all displays
+                updateValueDisplays();
                 updateEngine();
                 
             } catch (error) {
@@ -1484,19 +1519,6 @@
             }
         }
         
-        // Update status indicator
-        function updateStatus(text, status) {
-            document.getElementById('status-text').textContent = text;
-            const dot = document.getElementById('status-dot');
-            
-            dot.classList.remove('running', 'warning');
-            
-            if (status === true || status === 'running') {
-                dot.classList.add('running');
-            } else if (status === 'warning') {
-                dot.classList.add('warning');
-            }
-        }
     </script>
     
     <!-- NASA-Style Flow Animation -->
