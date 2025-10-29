@@ -192,40 +192,6 @@
             font-size: 0.9rem;
         }
         
-        .tabs-container {
-            display: flex;
-            margin-bottom: 20px;
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 10px;
-            padding: 4px;
-        }
-        
-        .tab-btn {
-            flex: 1;
-            background: transparent;
-            border: none;
-            color: #b0b0b0;
-            padding: 10px;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            font-weight: 500;
-            font-size: 0.85rem;
-        }
-        
-        .tab-btn.active {
-            background: linear-gradient(135deg, #00d4ff, #0099cc);
-            color: white;
-            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
-        }
-        
-        .tab-content {
-            display: none;
-        }
-        
-        .tab-content.active {
-            display: block;
-        }
         
         .control-section {
             margin-bottom: 25px;
@@ -821,99 +787,87 @@
                 <p>Based on J57/J79 • Brayton Cycle Simulation</p>
             </div>
             
-            <div class="tabs-container">
-                <button class="tab-btn active" onclick="switchTab('basic')">Basic</button>
-                <button class="tab-btn" onclick="switchTab('advanced')">Advanced</button>
+            <!-- Engine Controls - Single Panel -->
+            <div class="control-section">
+                <div class="section-title">🎯 Quick Presets</div>
+                <div class="preset-grid">
+                    <button class="preset-btn" onclick="loadPreset('idle')">🔵 Idle</button>
+                    <button class="preset-btn" onclick="loadPreset('cruise')">✈️ Cruise</button>
+                    <button class="preset-btn" onclick="loadPreset('takeoff')">🚀 Takeoff</button>
+                    <button class="preset-btn military" onclick="loadPreset('afterburner')">🔥 Military</button>
+                    <button class="preset-btn" onclick="loadPreset('supercruise')">⚡ Supercruise</button>
+                    <button class="preset-btn military" onclick="loadPreset('combat')">💥 Combat</button>
+                </div>
             </div>
             
-            <!-- Basic Controls Tab -->
-            <div id="basic-tab" class="tab-content active">
-                <div class="control-section">
-                    <div class="section-title">🎯 Quick Presets</div>
-                    <div class="preset-grid">
-                        <button class="preset-btn" onclick="loadPreset('idle')">🔵 Idle</button>
-                        <button class="preset-btn" onclick="loadPreset('cruise')">✈️ Cruise</button>
-                        <button class="preset-btn" onclick="loadPreset('takeoff')">🚀 Takeoff</button>
-                        <button class="preset-btn military" onclick="loadPreset('afterburner')">🔥 Military</button>
-                        <button class="preset-btn" onclick="loadPreset('supercruise')">⚡ Supercruise</button>
-                        <button class="preset-btn military" onclick="loadPreset('combat')">💥 Combat</button>
-                    </div>
-                </div>
-                
-                <div class="control-section">
-                    <div class="section-title">🔄 Engine RPM</div>
-                    <div class="control-group">
-                        <div class="slider-container">
-                            <input type="range" id="rpm" min="1000" max="15000" value="8000" step="100" oninput="updateValueDisplays(); updateEngine()">
-                            <div class="value-display">
-                                <span>1,000</span>
-                                <span class="current-value" id="rpm-value">8,000 RPM</span>
-                                <span>15,000</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="control-section">
-                    <div class="section-title">⛽ Fuel-Air Ratio</div>
-                    <div class="control-group">
-                        <div class="slider-container">
-                            <input type="range" id="fuel-air-ratio" min="0.01" max="0.08" value="0.03" step="0.001" oninput="updateValueDisplays(); updateEngine()">
-                            <div class="value-display">
-                                <span>0.01</span>
-                                <span class="current-value" id="fuel-air-value">0.030</span>
-                                <span>0.08</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="control-section">
-                    <div class="section-title">🔥 Afterburner</div>
-                    <div class="toggle-switch">
-                        <label>Afterburner Mode</label>
-                        <div class="switch" id="afterburner-switch" onclick="toggleAfterburner()"></div>
-                    </div>
-                    <div class="control-group">
-                        <label>Afterburner Fuel Flow</label>
-                        <div class="slider-container">
-                            <input type="range" id="afterburner-fuel" min="0.5" max="6.0" value="2.0" step="0.1" oninput="updateValueDisplays(); updateEngine()">
-                            <div class="value-display">
-                                <span>0.5 kg/s</span>
-                                <span class="current-value" id="afterburner-fuel-value">2.0 kg/s</span>
-                                <span>6.0 kg/s</span>
-                            </div>
+            <div class="control-section">
+                <div class="section-title">🔄 Engine RPM</div>
+                <div class="control-group">
+                    <div class="slider-container">
+                        <input type="range" id="rpm" min="1000" max="15000" value="8000" step="100" oninput="updateValueDisplays(); updateEngine()">
+                        <div class="value-display">
+                            <span>1,000</span>
+                            <span class="current-value" id="rpm-value">8,000 RPM</span>
+                            <span>15,000</span>
                         </div>
                     </div>
                 </div>
             </div>
             
-            <!-- Advanced Controls Tab -->
-            <div id="advanced-tab" class="tab-content">
-                <div class="control-section">
-                    <div class="section-title">🔧 Engine Parameters</div>
-                    
-                    <div class="control-group">
-                        <label>Air Flow Rate</label>
-                        <div class="slider-container">
-                            <input type="range" id="air-flow" min="10" max="200" value="50" step="5" oninput="updateValueDisplays(); updateEngine()">
-                            <div class="value-display">
-                                <span>10 kg/s</span>
-                                <span class="current-value" id="air-flow-value">50 kg/s</span>
-                                <span>200 kg/s</span>
-                            </div>
+            <div class="control-section">
+                <div class="section-title">⛽ Fuel-Air Ratio</div>
+                <div class="control-group">
+                    <div class="slider-container">
+                        <input type="range" id="fuel-air-ratio" min="0.01" max="0.08" value="0.03" step="0.001" oninput="updateValueDisplays(); updateEngine()">
+                        <div class="value-display">
+                            <span>0.01</span>
+                            <span class="current-value" id="fuel-air-value">0.030</span>
+                            <span>0.08</span>
                         </div>
                     </div>
-                    
-                    <!-- Hidden inputs for calculated values -->
-                    <input type="hidden" id="compressor-pr" value="12">
-                    <input type="hidden" id="fuel-flow" value="1.5">
-                    <input type="hidden" id="compressor-eff" value="0.85">
-                    <input type="hidden" id="turbine-eff" value="0.88">
-                    <input type="hidden" id="nozzle-eff" value="0.95">
-                    <input type="hidden" id="combustor-eff" value="0.98">
                 </div>
             </div>
+            
+            <div class="control-section">
+                <div class="section-title">💨 Air Flow Rate</div>
+                <div class="control-group">
+                    <div class="slider-container">
+                        <input type="range" id="air-flow" min="10" max="200" value="50" step="5" oninput="updateValueDisplays(); updateEngine()">
+                        <div class="value-display">
+                            <span>10 kg/s</span>
+                            <span class="current-value" id="air-flow-value">50 kg/s</span>
+                            <span>200 kg/s</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="control-section">
+                <div class="section-title">🔥 Afterburner</div>
+                <div class="toggle-switch">
+                    <label>Afterburner Mode</label>
+                    <div class="switch" id="afterburner-switch" onclick="toggleAfterburner()"></div>
+                </div>
+                <div class="control-group">
+                    <label>Afterburner Fuel Flow</label>
+                    <div class="slider-container">
+                        <input type="range" id="afterburner-fuel" min="0.5" max="6.0" value="2.0" step="0.1" oninput="updateValueDisplays(); updateEngine()">
+                        <div class="value-display">
+                            <span>0.5 kg/s</span>
+                            <span class="current-value" id="afterburner-fuel-value">2.0 kg/s</span>
+                            <span>6.0 kg/s</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Hidden inputs for calculated values -->
+            <input type="hidden" id="compressor-pr" value="12">
+            <input type="hidden" id="fuel-flow" value="1.5">
+            <input type="hidden" id="compressor-eff" value="0.85">
+            <input type="hidden" id="turbine-eff" value="0.88">
+            <input type="hidden" id="nozzle-eff" value="0.95">
+            <input type="hidden" id="combustor-eff" value="0.98">
             
             <!-- Performance Metrics Section -->
             <div class="metrics-container">
@@ -1247,20 +1201,6 @@
         }
         
         // Switch tabs
-        function switchTab(tabName) {
-            // Hide all tabs
-            document.querySelectorAll('.tab-content').forEach(tab => {
-                tab.classList.remove('active');
-            });
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.classList.remove('active');
-            });
-            
-            // Show selected tab
-            document.getElementById(tabName + '-tab').classList.add('active');
-            event.target.classList.add('active');
-        }
-        
         // Toggle afterburner
         function toggleAfterburner() {
             afterburnerActive = !afterburnerActive;
