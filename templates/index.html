@@ -1078,22 +1078,7 @@
         
         // Initialize charts
         function initializeCharts() {
-            const chartOptions = {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    x: { display: false },
-                    y: { display: false }
-                },
-                plugins: {
-                    legend: { display: false }
-                },
-                elements: {
-                    point: { radius: 0 }
-                }
-            };
-            
-            // Thrust Chart
+            // Thrust Chart (0-400 kN range)
             thrustChart = new Chart(document.getElementById('thrustChart'), {
                 type: 'line',
                 data: {
@@ -1106,10 +1091,27 @@
                         tension: 0.4
                     }]
                 },
-                options: chartOptions
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: false },
+                        y: { 
+                            display: false,
+                            min: 0,
+                            max: 400
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    elements: {
+                        point: { radius: 0 }
+                    }
+                }
             });
             
-            // Temperature Chart
+            // Temperature Chart (0-2500°C range)
             tempChart = new Chart(document.getElementById('tempChart'), {
                 type: 'line',
                 data: {
@@ -1122,10 +1124,27 @@
                         tension: 0.4
                     }]
                 },
-                options: chartOptions
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: false },
+                        y: { 
+                            display: false,
+                            min: 0,
+                            max: 2500
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    elements: {
+                        point: { radius: 0 }
+                    }
+                }
             });
             
-            // Efficiency Chart
+            // Efficiency Chart (0-100% range)
             efficiencyChart = new Chart(document.getElementById('efficiencyChart'), {
                 type: 'line',
                 data: {
@@ -1138,10 +1157,27 @@
                         tension: 0.4
                     }]
                 },
-                options: chartOptions
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: false },
+                        y: { 
+                            display: false,
+                            min: 0,
+                            max: 100
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    elements: {
+                        point: { radius: 0 }
+                    }
+                }
             });
             
-            // Component Chart (Bar chart)
+            // Component Chart (Bar chart) - 0-100% health range
             componentChart = new Chart(document.getElementById('componentChart'), {
                 type: 'bar',
                 data: {
@@ -1156,7 +1192,11 @@
                     maintainAspectRatio: false,
                     scales: {
                         x: { display: false },
-                        y: { display: false }
+                        y: { 
+                            display: false,
+                            min: 0,
+                            max: 100
+                        }
                     },
                     plugins: {
                         legend: { display: false }
