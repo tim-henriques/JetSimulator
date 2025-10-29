@@ -156,12 +156,13 @@ def afterburner(inlet_temp: float, inlet_pressure: float, fuel_flow_rate: float,
     
     # Limit maximum temperature for material constraints
     max_afterburner_temp = 2200.0  # K
+    temp_limited = outlet_temp > max_afterburner_temp
     outlet_temp = min(outlet_temp, max_afterburner_temp)
     
     # No work done in afterburner
     specific_work = 0.0
     
-    return outlet_temp, outlet_pressure, specific_work
+    return outlet_temp, outlet_pressure, specific_work, temp_limited
 
 
 def compressor(inlet_temp: float, inlet_pressure: float, pressure_ratio: float, 
@@ -443,9 +444,10 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
     T4, P4, W_turb = turbine(T3, P3, turbine_pr, turbine_eff)
     
     # Stage 4: Afterburner (if enabled)
+    afterburner_temp_limited = False
     if afterburner_mode:
         total_flow_after_combustor = corrected_air_flow + fuel_flow
-        T4_ab, P4_ab, W_ab = afterburner(T4, P4, afterburner_fuel, total_flow_after_combustor)
+        T4_ab, P4_ab, W_ab, afterburner_temp_limited = afterburner(T4, P4, afterburner_fuel, total_flow_after_combustor)
         # Use afterburner exit conditions for nozzle inlet
         T_nozzle_inlet = T4_ab
         P_nozzle_inlet = P4_ab
@@ -531,6 +533,7 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
         'ram_recovery': ram_recovery,
         'corrected_air_flow': corrected_air_flow,
         'afterburner_active': afterburner_mode,
+        'afterburner_temp_limited': afterburner_temp_limited,
         'total_fuel_flow': total_fuel_flow,
         'inlet_velocity': inlet_velocity,
         'thrust_lapse': thrust_lapse

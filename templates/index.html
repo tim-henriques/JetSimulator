@@ -1368,14 +1368,19 @@
             
             let warnings = [];
             
+            // Check if afterburner is hitting temperature limit
+            if (data.afterburner_active && data.afterburner_temp_limited) {
+                warnings.push('⚠️ AFTERBURNER TEMP LIMIT - Reduce fuel-air ratio for better performance');
+            }
+            
             if (data.exhaust_temp > 1800) {
-                warnings.push('Extreme exhaust temperature detected');
+                warnings.push('🌡️ Extreme exhaust temperature detected');
             }
             if (data.thrust > 100000) {
-                warnings.push('Maximum thrust exceeded');
+                warnings.push('🚀 Maximum thrust exceeded');
             }
             if (data.afterburner_active && data.fuel_consumption > 5) {
-                warnings.push('High fuel consumption in afterburner mode');
+                warnings.push('⛽ High fuel consumption in afterburner mode');
             }
             
             if (warnings.length > 0) {
