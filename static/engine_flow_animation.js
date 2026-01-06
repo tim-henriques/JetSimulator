@@ -2,11 +2,8 @@
  * Realistic Turbojet Engine Cross-Section Visualization
  * ======================================================
  * 
- * Based on actual turbojet geometry with curved surfaces
- * Particles follow realistic flow paths through the engine
- * Color-coded by velocity: Green (slow) -> Yellow (medium) -> Red (fast)
- * 
- * FIXED: No overlapping lines, smooth animations
+ * Detailed rendering based on military turbojet with afterburner
+ * Includes: Intake, Compressor, Combustor, Turbine, Afterburner, Nozzle
  */
 
 class EngineFlowAnimator {
@@ -17,7 +14,6 @@ class EngineFlowAnimator {
             return;
         }
 
-        // Find or create canvas
         this.canvas = document.getElementById('engineCanvas') || document.createElement('canvas');
         if (!this.canvas.id) {
             this.canvas.id = 'engineCanvas';
@@ -29,22 +25,16 @@ class EngineFlowAnimator {
         this.animationId = null;
         this.lastTime = Date.now();
         this.frameCount = 0;
-        
-        // Smooth animation state
         this.bladeRotation = 0;
-        this.flamePhase = 0;
         
         this.setupCanvas();
-        this.setupComponents();
         this.start();
     }
 
     setupCanvas() {
-        // Make sure canvas is in the container
         if (!this.canvas.parentElement) {
-        this.container.appendChild(this.canvas);
+            this.container.appendChild(this.canvas);
         }
-        
         this.resize();
         window.addEventListener('resize', () => this.resize());
     }
@@ -52,720 +42,794 @@ class EngineFlowAnimator {
     resize() {
         const rect = this.container.getBoundingClientRect();
         this.canvas.width = rect.width;
-        this.canvas.height = rect.height * 0.7;
+        this.canvas.height = rect.height * 0.75;
         this.width = this.canvas.width;
         this.height = this.canvas.height;
-        
-        // Recalculate component positions
-        this.setupComponents();
+        this.centerY = this.height / 2;
+        this.scale = this.width / 1200;
     }
 
-    setupComponents() {
-        const centerY = this.height / 2;
-        const scale = this.width / 1000;
+    // Create metallic gradient
+    createMetallicGradient(x1, y1, x2, y2, baseColor = 60) {
+        const grad = this.ctx.createLinearGradient(x1, y1, x2, y2);
+        grad.addColorStop(0, `rgb(${baseColor + 40}, ${baseColor + 45}, ${baseColor + 50})`);
+        grad.addColorStop(0.3, `rgb(${baseColor + 80}, ${baseColor + 85}, ${baseColor + 95})`);
+        grad.addColorStop(0.5, `rgb(${baseColor + 100}, ${baseColor + 105}, ${baseColor + 115})`);
+        grad.addColorStop(0.7, `rgb(${baseColor + 60}, ${baseColor + 65}, ${baseColor + 75})`);
+        grad.addColorStop(1, `rgb(${baseColor + 30}, ${baseColor + 35}, ${baseColor + 45})`);
+        return grad;
+    }
+
+    // Draw the complete engine
+    drawEngine(engineData) {
+        const ctx = this.ctx;
+        const scale = this.scale;
+        const centerY = this.centerY;
         
-        // Define engine geometry with realistic curves - add margin for labels
-        const topMargin = 35; // Extra margin for station labels
-        
-        this.geometry = {
-            // Outer casing (top) - moved down to make room for labels
-            outerTop: [
-                { x: 0, y: centerY - 50 + topMargin * 0.3 },
-                { x: 100, y: centerY - 65 + topMargin * 0.3 },
-                { x: 200, y: centerY - 75 + topMargin * 0.3 },
-                { x: 350, y: centerY - 80 + topMargin * 0.3 },
-                { x: 550, y: centerY - 75 + topMargin * 0.3 },
-                { x: 700, y: centerY - 60 + topMargin * 0.3 },
-                { x: 850, y: centerY - 35 + topMargin * 0.3 },
-                { x: 1000, y: centerY - 45 + topMargin * 0.3 }
-            ],
-            // Outer casing (bottom)
-            outerBottom: [
-                { x: 0, y: centerY + 50 + topMargin * 0.3 },
-                { x: 100, y: centerY + 65 + topMargin * 0.3 },
-                { x: 200, y: centerY + 75 + topMargin * 0.3 },
-                { x: 350, y: centerY + 80 + topMargin * 0.3 },
-                { x: 550, y: centerY + 75 + topMargin * 0.3 },
-                { x: 700, y: centerY + 60 + topMargin * 0.3 },
-                { x: 850, y: centerY + 35 + topMargin * 0.3 },
-                { x: 1000, y: centerY + 45 + topMargin * 0.3 }
-            ],
-            // Inner hub (top) - continuous through combustor
-            innerTop: [
-                { x: 150, y: centerY - 12 + topMargin * 0.3 },
-                { x: 250, y: centerY - 18 + topMargin * 0.3 },
-                { x: 350, y: centerY - 15 + topMargin * 0.3 },  // Combustor middle
-                { x: 450, y: centerY - 16 + topMargin * 0.3 },
-                { x: 550, y: centerY - 14 + topMargin * 0.3 },
-                { x: 650, y: centerY - 10 + topMargin * 0.3 }
-            ],
-            // Inner hub (bottom) - continuous through combustor
-            innerBottom: [
-                { x: 150, y: centerY + 12 + topMargin * 0.3 },
-                { x: 250, y: centerY + 18 + topMargin * 0.3 },
-                { x: 350, y: centerY + 15 + topMargin * 0.3 },  // Combustor middle
-                { x: 450, y: centerY + 16 + topMargin * 0.3 },
-                { x: 550, y: centerY + 14 + topMargin * 0.3 },
-                { x: 650, y: centerY + 10 + topMargin * 0.3 }
-            ]
+        // Engine section dimensions (scaled)
+        const sections = {
+            intake: { start: 50, end: 150, topRadius: 85, bottomRadius: 85 },
+            compressor: { start: 150, end: 450, topRadius: 90, bottomRadius: 90 },
+            combustor: { start: 450, end: 620, topRadius: 85, bottomRadius: 85 },
+            turbine: { start: 620, end: 780, topRadius: 80, bottomRadius: 80 },
+            afterburner: { start: 780, end: 950, topRadius: 75, bottomRadius: 75 },
+            nozzle: { start: 950, end: 1150, topRadius: 70, bottomRadius: 45 }
         };
+
+        // Draw outer casing
+        this.drawOuterCasing(sections, scale, centerY);
         
-        // Scale all geometry points
-        for (let key in this.geometry) {
-            this.geometry[key] = this.geometry[key].map(p => ({
-                x: p.x * scale,
-                y: p.y
-            }));
-        }
+        // Draw inner components
+        this.drawIntake(sections.intake, scale, centerY);
+        this.drawCompressor(sections.compressor, scale, centerY, engineData);
+        this.drawCombustor(sections.combustor, scale, centerY, engineData);
+        this.drawTurbine(sections.turbine, scale, centerY, engineData);
+        this.drawAfterburner(sections.afterburner, scale, centerY, engineData);
+        this.drawNozzle(sections.nozzle, scale, centerY, engineData);
         
-        // Define flow path stations with better positioning
-        this.stations = [
-            { id: 0, name: 'INTAKE', x: 50 * scale, label: 'Station 0' },
-            { id: 2, name: 'COMPRESSOR', x: 225 * scale, label: 'Station 2' },
-            { id: 3, name: 'COMBUSTOR', x: 400 * scale, label: 'Station 3' },
-            { id: 4, name: 'TURBINE', x: 575 * scale, label: 'Station 4' },
-            { id: 5, name: 'NOZZLE', x: 850 * scale, label: 'Station 5' }
-        ];
+        // Draw center shaft
+        this.drawCenterShaft(sections, scale, centerY);
         
-        this.scale = scale;
-        this.centerY = centerY + topMargin * 0.3;
-        this.topMargin = topMargin;
+        // Draw labels
+        this.drawLabels(sections, scale, centerY);
     }
 
-    // Get Y position on outer casing at given X
-    getOuterY(x, top = true) {
-        const curve = top ? this.geometry.outerTop : this.geometry.outerBottom;
-        
-        // Find surrounding points
-        for (let i = 0; i < curve.length - 1; i++) {
-            if (x >= curve[i].x && x <= curve[i + 1].x) {
-                // Smooth cubic interpolation
-                const t = (x - curve[i].x) / (curve[i + 1].x - curve[i].x);
-                const smoothT = t * t * (3 - 2 * t); // Smoothstep
-                return curve[i].y + smoothT * (curve[i + 1].y - curve[i].y);
-            }
-        }
-        return top ? this.centerY - 50 : this.centerY + 50;
-    }
-
-    // Get Y position on inner hub at given X
-    getInnerY(x, top = true) {
-        const curve = top ? this.geometry.innerTop : this.geometry.innerBottom;
-        
-        // Check if x is in hub range
-        if (x < curve[0].x || x > curve[curve.length - 1].x) {
-            return this.centerY; // No hub here
-        }
-        
-        // Find surrounding points
-        for (let i = 0; i < curve.length - 1; i++) {
-            if (x >= curve[i].x && x <= curve[i + 1].x) {
-                const t = (x - curve[i].x) / (curve[i + 1].x - curve[i].x);
-                const smoothT = t * t * (3 - 2 * t);
-                return curve[i].y + smoothT * (curve[i + 1].y - curve[i].y);
-            }
-        }
-        return this.centerY;
-    }
-
-    // Get flow path Y for particle at given X - fully continuous
-    getFlowPathY(x, streamline = 0.5) {
-        const topCasing = this.getOuterY(x, true);
-        const bottomCasing = this.getOuterY(x, false);
-        
-        // Simple continuous flow - particles spread across the full height
-        // This creates a smooth flow from intake through entire engine
-        return topCasing + streamline * (bottomCasing - topCasing);
-    }
-
-    drawComponents(engineData) {
+    drawOuterCasing(sections, scale, centerY) {
         const ctx = this.ctx;
         
-        // Draw outer casing with smooth curves
-        ctx.strokeStyle = '#4a90e2';
-        ctx.lineWidth = 2.5;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        
-        // Top casing - use quadratic curves for smoothness
+        // Upper casing
         ctx.beginPath();
-        ctx.moveTo(this.geometry.outerTop[0].x, this.geometry.outerTop[0].y);
-        for (let i = 1; i < this.geometry.outerTop.length; i++) {
-            const prev = this.geometry.outerTop[i - 1];
-            const curr = this.geometry.outerTop[i];
-            const midX = (prev.x + curr.x) / 2;
-            const midY = (prev.y + curr.y) / 2;
-            ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
-        }
-        ctx.lineTo(this.geometry.outerTop[this.geometry.outerTop.length - 1].x, 
-                   this.geometry.outerTop[this.geometry.outerTop.length - 1].y);
+        ctx.moveTo(sections.intake.start * scale, centerY - sections.intake.topRadius * scale);
+        
+        // Intake curve
+        ctx.bezierCurveTo(
+            sections.intake.start * scale - 30 * scale, centerY - sections.intake.topRadius * scale * 0.3,
+            sections.intake.start * scale - 40 * scale, centerY,
+            sections.intake.start * scale - 30 * scale, centerY + sections.intake.topRadius * scale * 0.3
+        );
+        
+        // Draw upper outline
+        ctx.moveTo(sections.intake.start * scale, centerY - sections.intake.topRadius * scale);
+        ctx.lineTo(sections.compressor.end * scale, centerY - sections.compressor.topRadius * scale);
+        ctx.lineTo(sections.combustor.end * scale, centerY - sections.combustor.topRadius * scale);
+        ctx.lineTo(sections.turbine.end * scale, centerY - sections.turbine.topRadius * scale);
+        ctx.lineTo(sections.afterburner.end * scale, centerY - sections.afterburner.topRadius * scale);
+        ctx.lineTo(sections.nozzle.end * scale, centerY - sections.nozzle.bottomRadius * scale);
+        
+        ctx.strokeStyle = '#3a4550';
+        ctx.lineWidth = 3;
         ctx.stroke();
+        
+        // Lower casing
+        ctx.beginPath();
+        ctx.moveTo(sections.intake.start * scale, centerY + sections.intake.topRadius * scale);
+        ctx.lineTo(sections.compressor.end * scale, centerY + sections.compressor.topRadius * scale);
+        ctx.lineTo(sections.combustor.end * scale, centerY + sections.combustor.topRadius * scale);
+        ctx.lineTo(sections.turbine.end * scale, centerY + sections.turbine.topRadius * scale);
+        ctx.lineTo(sections.afterburner.end * scale, centerY + sections.afterburner.topRadius * scale);
+        ctx.lineTo(sections.nozzle.end * scale, centerY + sections.nozzle.bottomRadius * scale);
+        ctx.stroke();
+        
+        // Fill casing with metallic gradient
+        ctx.beginPath();
+        ctx.moveTo(sections.intake.start * scale, centerY - sections.intake.topRadius * scale);
+        ctx.lineTo(sections.nozzle.end * scale, centerY - sections.nozzle.bottomRadius * scale);
+        ctx.lineTo(sections.nozzle.end * scale, centerY - sections.nozzle.bottomRadius * scale - 8 * scale);
+        ctx.lineTo(sections.intake.start * scale, centerY - sections.intake.topRadius * scale - 8 * scale);
+        ctx.closePath();
+        ctx.fillStyle = this.createMetallicGradient(0, centerY - 100 * scale, 0, centerY - 80 * scale, 50);
+        ctx.fill();
         
         // Bottom casing
         ctx.beginPath();
-        ctx.moveTo(this.geometry.outerBottom[0].x, this.geometry.outerBottom[0].y);
-        for (let i = 1; i < this.geometry.outerBottom.length; i++) {
-            const prev = this.geometry.outerBottom[i - 1];
-            const curr = this.geometry.outerBottom[i];
-            const midX = (prev.x + curr.x) / 2;
-            const midY = (prev.y + curr.y) / 2;
-            ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
-        }
-        ctx.lineTo(this.geometry.outerBottom[this.geometry.outerBottom.length - 1].x, 
-                   this.geometry.outerBottom[this.geometry.outerBottom.length - 1].y);
-        ctx.stroke();
-        
-        // Draw inner hub (compressor/turbine shaft) with gradient
-        const hubGradient = ctx.createLinearGradient(
-            this.geometry.innerTop[0].x, 0,
-            this.geometry.innerTop[this.geometry.innerTop.length - 1].x, 0
-        );
-        hubGradient.addColorStop(0, 'rgba(80, 80, 90, 0.8)');
-        hubGradient.addColorStop(0.5, 'rgba(100, 100, 110, 0.9)');
-        hubGradient.addColorStop(1, 'rgba(80, 80, 90, 0.8)');
-        
-        ctx.fillStyle = hubGradient;
-        ctx.strokeStyle = '#666';
-        ctx.lineWidth = 1.5;
-        
-        ctx.beginPath();
-        ctx.moveTo(this.geometry.innerTop[0].x, this.geometry.innerTop[0].y);
-        for (let i = 1; i < this.geometry.innerTop.length; i++) {
-            ctx.lineTo(this.geometry.innerTop[i].x, this.geometry.innerTop[i].y);
-        }
-        for (let i = this.geometry.innerBottom.length - 1; i >= 0; i--) {
-            ctx.lineTo(this.geometry.innerBottom[i].x, this.geometry.innerBottom[i].y);
-        }
+        ctx.moveTo(sections.intake.start * scale, centerY + sections.intake.topRadius * scale);
+        ctx.lineTo(sections.nozzle.end * scale, centerY + sections.nozzle.bottomRadius * scale);
+        ctx.lineTo(sections.nozzle.end * scale, centerY + sections.nozzle.bottomRadius * scale + 8 * scale);
+        ctx.lineTo(sections.intake.start * scale, centerY + sections.intake.topRadius * scale + 8 * scale);
         ctx.closePath();
+        ctx.fillStyle = this.createMetallicGradient(0, centerY + 80 * scale, 0, centerY + 100 * scale, 40);
         ctx.fill();
+    }
+
+    drawIntake(section, scale, centerY) {
+        const ctx = this.ctx;
+        const startX = section.start * scale;
+        const radius = section.topRadius * scale;
+        
+        // Intake cone (spinner)
+        ctx.beginPath();
+        ctx.moveTo(startX - 50 * scale, centerY);
+        ctx.lineTo(startX + 20 * scale, centerY - 25 * scale);
+        ctx.lineTo(startX + 20 * scale, centerY + 25 * scale);
+        ctx.closePath();
+        
+        const coneGrad = ctx.createLinearGradient(startX - 50 * scale, centerY - 30 * scale, startX + 20 * scale, centerY + 30 * scale);
+        coneGrad.addColorStop(0, '#5a6570');
+        coneGrad.addColorStop(0.5, '#8a9298');
+        coneGrad.addColorStop(1, '#4a5560');
+        ctx.fillStyle = coneGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#3a4550';
+        ctx.lineWidth = 1;
         ctx.stroke();
         
-        // Draw compressor blades (clean, non-overlapping)
-        this.drawCompressorBlades(engineData);
-        
-        // Draw combustor
-        this.drawCombustor(engineData);
-        
-        // Draw turbine blades (clean, non-overlapping)
-        this.drawTurbineBlades(engineData);
-        
-        // Draw station labels (properly positioned)
-        this.drawStationLabels(engineData);
-        
-        // Draw afterburner if active
-        if (engineData?.afterburner_active) {
-            this.drawAfterburner();
+        // Intake guide vanes
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI - Math.PI / 2;
+            const innerR = 25 * scale;
+            const outerR = radius - 5 * scale;
+            
+            ctx.beginPath();
+            ctx.moveTo(startX + 10 * scale, centerY + innerR * Math.sin(angle));
+            ctx.lineTo(startX + 30 * scale, centerY + outerR * Math.sin(angle));
+            ctx.strokeStyle = '#6a7580';
+            ctx.lineWidth = 3;
+            ctx.stroke();
         }
     }
 
-    drawCompressorBlades(engineData) {
+    drawCompressor(section, scale, centerY, engineData) {
         const ctx = this.ctx;
-        const stages = 4; // Clean number of stages
-        // Compressor spans from first to second point of hub
-        const startX = this.geometry.innerTop[0].x;
-        const endX = this.geometry.innerTop[2].x; // Up to combustor area
-        const stageSpacing = (endX - startX) / (stages + 1);
+        const startX = section.start * scale;
+        const endX = section.end * scale;
+        const radius = section.topRadius * scale;
+        const stages = 9;
+        const stageWidth = (endX - startX) / stages;
         
         const rpm = engineData?.rpm || 8000;
-        this.bladeRotation += (rpm / 8000) * 0.05;
+        this.bladeRotation += (rpm / 8000) * 0.03;
         
-        ctx.lineCap = 'round';
-        
-        for (let stage = 1; stage <= stages; stage++) {
-            const x = startX + stage * stageSpacing;
-            const topY = this.getInnerY(x, true);
-            const bottomY = this.getInnerY(x, false);
-            const outerTopY = this.getOuterY(x, true);
-            const outerBottomY = this.getOuterY(x, false);
+        // Draw each compressor stage
+        for (let stage = 0; stage < stages; stage++) {
+            const x = startX + stage * stageWidth;
+            const hubRadius = (20 + stage * 2) * scale;
+            const bladeHeight = radius - hubRadius - 5 * scale;
             
-            // Draw rotor blades (rotating with animation)
-            const bladeCount = 4; // Reduced for clarity
-            const rotationOffset = this.bladeRotation * stage;
+            // Hub section
+            ctx.beginPath();
+            ctx.arc(x + stageWidth / 2, centerY, hubRadius, 0, Math.PI * 2);
+            ctx.fillStyle = this.createMetallicGradient(x, centerY - hubRadius, x, centerY + hubRadius, 55);
+            ctx.fill();
+            ctx.strokeStyle = '#3a4550';
+            ctx.lineWidth = 0.5;
+            ctx.stroke();
             
-            // Blade color gradient based on stage
-            const stageProgress = stage / stages;
-            const blueIntensity = Math.round(150 + stageProgress * 100);
-            ctx.strokeStyle = `rgba(74, ${blueIntensity}, 226, 0.8)`;
-            ctx.lineWidth = 2;
-            
+            // Rotor blades (rotating)
+            const bladeCount = 12 + stage * 2;
             for (let b = 0; b < bladeCount; b++) {
-                const angle = (b / bladeCount) * Math.PI + rotationOffset;
-                const bladeLength = 0.85;
+                const angle = (b / bladeCount) * Math.PI * 2 + this.bladeRotation * (stage % 2 === 0 ? 1 : -0.3);
+                const bladeX = x + stageWidth * 0.3;
                 
-                // Top blades
-                const yTopStart = topY;
-                const yTopEnd = topY + (outerTopY - topY) * bladeLength;
-                const offsetX = Math.sin(angle) * 4;
-                
-                ctx.beginPath();
-                ctx.moveTo(x + offsetX * 0.3, yTopStart);
-                ctx.lineTo(x + offsetX, yTopEnd);
-                ctx.stroke();
-                
-                // Bottom blades (mirror)
-                const yBottomStart = bottomY;
-                const yBottomEnd = bottomY + (outerBottomY - bottomY) * bladeLength;
-                
-                ctx.beginPath();
-                ctx.moveTo(x + offsetX * 0.3, yBottomStart);
-                ctx.lineTo(x + offsetX, yBottomEnd);
-                ctx.stroke();
+                // Only draw visible blades (front half)
+                if (Math.cos(angle) > -0.3) {
+                    const startY = centerY + hubRadius * Math.sin(angle);
+                    const endY = centerY + (hubRadius + bladeHeight) * Math.sin(angle);
+                    const opacity = 0.4 + Math.cos(angle) * 0.6;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(bladeX, startY);
+                    ctx.lineTo(bladeX + 8 * scale, endY);
+                    ctx.strokeStyle = `rgba(120, 130, 145, ${opacity})`;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                }
             }
             
-            // Draw stator vanes between stages (fixed, not rotating)
-            if (stage < stages) {
-                const vaneX = x + stageSpacing / 2;
-                ctx.strokeStyle = 'rgba(100, 140, 180, 0.5)';
-                ctx.lineWidth = 1.5;
-                
-                // Just draw simple vertical lines for stators
-                const vTopY = this.getInnerY(vaneX, true);
-                const vBottomY = this.getInnerY(vaneX, false);
-                const vOuterTopY = this.getOuterY(vaneX, true);
-                const vOuterBottomY = this.getOuterY(vaneX, false);
-                
-                // Top stator
-                    ctx.beginPath();
-                    ctx.moveTo(vaneX, vTopY);
-                ctx.lineTo(vaneX - 3, vOuterTopY * 0.85 + vTopY * 0.15);
-                    ctx.stroke();
-                    
-                // Bottom stator
-                    ctx.beginPath();
-                    ctx.moveTo(vaneX, vBottomY);
-                ctx.lineTo(vaneX - 3, vOuterBottomY * 0.85 + vBottomY * 0.15);
-                    ctx.stroke();
+            // Stator vanes (stationary)
+            if (stage < stages - 1) {
+                const statorX = x + stageWidth * 0.7;
+                for (let v = 0; v < 10; v++) {
+                    const angle = (v / 10) * Math.PI * 2;
+                    if (Math.cos(angle) > -0.2) {
+                        const startY = centerY + hubRadius * Math.sin(angle);
+                        const endY = centerY + (radius - 3 * scale) * Math.sin(angle);
+                        const opacity = 0.3 + Math.cos(angle) * 0.5;
+                        
+                        ctx.beginPath();
+                        ctx.moveTo(statorX, startY);
+                        ctx.lineTo(statorX - 5 * scale, endY);
+                        ctx.strokeStyle = `rgba(90, 100, 115, ${opacity})`;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                }
             }
         }
     }
 
-    drawCombustor(engineData) {
+    drawCombustor(section, scale, centerY, engineData) {
         const ctx = this.ctx;
-        // Combustor is in the middle section
-        const startX = this.geometry.innerTop[2].x; // After compressor
-        const endX = this.geometry.innerTop[3].x;   // Before turbine
+        const startX = section.start * scale;
+        const endX = section.end * scale;
+        const outerRadius = section.topRadius * scale;
+        const innerRadius = 35 * scale;
         
-        // Combustor liner
-        ctx.strokeStyle = 'rgba(255, 102, 0, 0.6)';
-        ctx.lineWidth = 1.5;
-        
-        const linerTopY = this.centerY - 55;
-        const linerBottomY = this.centerY + 55;
-        
-        // Draw liner with dashed pattern
-        ctx.setLineDash([8, 4]);
+        // Combustor liner (outer)
         ctx.beginPath();
-        ctx.moveTo(startX, linerTopY);
-        ctx.lineTo(endX, linerTopY);
-        ctx.stroke();
+        ctx.moveTo(startX, centerY - outerRadius + 10 * scale);
+        ctx.lineTo(endX, centerY - outerRadius + 10 * scale);
+        ctx.lineTo(endX, centerY - innerRadius - 5 * scale);
+        ctx.lineTo(startX + 30 * scale, centerY - innerRadius - 5 * scale);
+        ctx.closePath();
         
+        const linerGrad = ctx.createLinearGradient(startX, centerY - outerRadius, startX, centerY - innerRadius);
+        linerGrad.addColorStop(0, '#4a5055');
+        linerGrad.addColorStop(0.5, '#6a7075');
+        linerGrad.addColorStop(1, '#3a4045');
+        ctx.fillStyle = linerGrad;
+        ctx.fill();
+        
+        // Bottom liner
         ctx.beginPath();
-        ctx.moveTo(startX, linerBottomY);
-        ctx.lineTo(endX, linerBottomY);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.moveTo(startX, centerY + outerRadius - 10 * scale);
+        ctx.lineTo(endX, centerY + outerRadius - 10 * scale);
+        ctx.lineTo(endX, centerY + innerRadius + 5 * scale);
+        ctx.lineTo(startX + 30 * scale, centerY + innerRadius + 5 * scale);
+        ctx.closePath();
+        ctx.fill();
         
-        // Fuel injectors - evenly spaced
-        const injectorCount = 6;
-        const injectorSpacing = (endX - startX - 20) / (injectorCount - 1);
-        
+        // Fuel injectors / flame holders
+        const injectorCount = 8;
         for (let i = 0; i < injectorCount; i++) {
-            const x = startX + 10 + i * injectorSpacing;
+            const x = startX + 20 * scale + (i / injectorCount) * (endX - startX - 40 * scale);
             
-            // Injector dot
-            ctx.fillStyle = '#ff6600';
+            // Top injector
             ctx.beginPath();
-            ctx.arc(x, linerTopY, 3, 0, Math.PI * 2);
+            ctx.arc(x, centerY - outerRadius + 18 * scale, 4 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = '#5a6065';
+            ctx.fill();
+            ctx.strokeStyle = '#3a4045';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            
+            // Bottom injector
+            ctx.beginPath();
+            ctx.arc(x, centerY + outerRadius - 18 * scale, 4 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+        
+        // Flame glow effect when running
+        const thrust = engineData?.thrust || 0;
+        if (thrust > 5000) {
+            const intensity = Math.min(1, thrust / 50000);
+            const flameGrad = ctx.createRadialGradient(
+                (startX + endX) / 2, centerY, 10 * scale,
+                (startX + endX) / 2, centerY, 50 * scale
+            );
+            flameGrad.addColorStop(0, `rgba(255, 200, 100, ${intensity * 0.4})`);
+            flameGrad.addColorStop(0.5, `rgba(255, 150, 50, ${intensity * 0.2})`);
+            flameGrad.addColorStop(1, 'rgba(255, 100, 20, 0)');
+            
+            ctx.beginPath();
+            ctx.ellipse((startX + endX) / 2, centerY, 60 * scale, 40 * scale, 0, 0, Math.PI * 2);
+            ctx.fillStyle = flameGrad;
+            ctx.fill();
+        }
+    }
+
+    drawTurbine(section, scale, centerY, engineData) {
+        const ctx = this.ctx;
+        const startX = section.start * scale;
+        const endX = section.end * scale;
+        const radius = section.topRadius * scale;
+        const stages = 3;
+        const stageWidth = (endX - startX) / stages;
+        
+        const rpm = engineData?.rpm || 8000;
+        
+        for (let stage = 0; stage < stages; stage++) {
+            const x = startX + stage * stageWidth;
+            const hubRadius = (30 - stage * 3) * scale;
+            const bladeHeight = radius - hubRadius - 5 * scale;
+            
+            // Hub
+            ctx.beginPath();
+            ctx.arc(x + stageWidth / 2, centerY, hubRadius, 0, Math.PI * 2);
+            ctx.fillStyle = this.createMetallicGradient(x, centerY - hubRadius, x, centerY + hubRadius, 45);
+            ctx.fill();
+            ctx.strokeStyle = '#3a4550';
+            ctx.lineWidth = 0.5;
+            ctx.stroke();
+            
+            // Turbine blades (larger, fewer)
+            const bladeCount = 8;
+            for (let b = 0; b < bladeCount; b++) {
+                const angle = (b / bladeCount) * Math.PI * 2 - this.bladeRotation * 0.8;
+                
+                if (Math.cos(angle) > -0.3) {
+                    const startY = centerY + hubRadius * Math.sin(angle);
+                    const endY = centerY + (hubRadius + bladeHeight) * Math.sin(angle);
+                    const opacity = 0.5 + Math.cos(angle) * 0.5;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x + stageWidth * 0.4, startY);
+                    ctx.lineTo(x + stageWidth * 0.4 - 10 * scale, endY);
+                    ctx.strokeStyle = `rgba(100, 110, 125, ${opacity})`;
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                }
+            }
+        }
+    }
+
+    drawAfterburner(section, scale, centerY, engineData) {
+        const ctx = this.ctx;
+        const startX = section.start * scale;
+        const endX = section.end * scale;
+        const radius = section.topRadius * scale;
+        
+        // Afterburner liner
+        ctx.beginPath();
+        ctx.rect(startX, centerY - radius + 5 * scale, endX - startX, 15 * scale);
+        ctx.fillStyle = this.createMetallicGradient(startX, centerY - radius, startX, centerY - radius + 20 * scale, 40);
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.rect(startX, centerY + radius - 20 * scale, endX - startX, 15 * scale);
+        ctx.fill();
+        
+        // Flame holders (spray bars)
+        const barCount = 5;
+        for (let i = 0; i < barCount; i++) {
+            const x = startX + 30 * scale + (i / barCount) * (endX - startX - 60 * scale);
+            
+            ctx.beginPath();
+            ctx.moveTo(x, centerY - radius + 25 * scale);
+            ctx.lineTo(x, centerY + radius - 25 * scale);
+            ctx.strokeStyle = '#5a6570';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // V-gutter flame holders
+            ctx.beginPath();
+            ctx.moveTo(x - 5 * scale, centerY - 20 * scale);
+            ctx.lineTo(x, centerY - 10 * scale);
+            ctx.lineTo(x + 5 * scale, centerY - 20 * scale);
+            ctx.strokeStyle = '#4a5560';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(x - 5 * scale, centerY + 20 * scale);
+            ctx.lineTo(x, centerY + 10 * scale);
+            ctx.lineTo(x + 5 * scale, centerY + 20 * scale);
+            ctx.stroke();
+        }
+        
+        // Afterburner flame when active - integrated with engine structure
+        if (engineData?.afterburner_active) {
+            const time = Date.now() / 80;
+            
+            // Background glow for entire afterburner section
+            const bgGlow = ctx.createRadialGradient(
+                (startX + endX) / 2, centerY, 10 * scale,
+                (startX + endX) / 2, centerY, radius * 0.9
+            );
+            bgGlow.addColorStop(0, 'rgba(255, 150, 50, 0.4)');
+            bgGlow.addColorStop(0.5, 'rgba(255, 100, 30, 0.2)');
+            bgGlow.addColorStop(1, 'rgba(255, 50, 10, 0)');
+            
+            ctx.beginPath();
+            ctx.ellipse((startX + endX) / 2, centerY, (endX - startX) / 2, radius * 0.85, 0, 0, Math.PI * 2);
+            ctx.fillStyle = bgGlow;
             ctx.fill();
             
-            // Smooth flame pattern (only when engine running)
-            if (engineData?.thrust > 1000) {
-                this.drawFlameSprite(ctx, x, linerTopY + 5, engineData);
+            // Draw flame tongues from each flame holder
+            for (let i = 0; i < barCount; i++) {
+                const x = startX + 30 * scale + (i / barCount) * (endX - startX - 60 * scale);
+                const flicker = 0.7 + Math.sin(time * 1.5 + i * 1.7) * 0.3;
+                const flameLength = (40 + Math.sin(time * 2 + i * 2.3) * 15) * scale;
+                
+                // Create flame gradient
+                const flameGrad = ctx.createLinearGradient(x, centerY, x + flameLength, centerY);
+                flameGrad.addColorStop(0, `rgba(255, 255, 200, ${0.9 * flicker})`);
+                flameGrad.addColorStop(0.2, `rgba(255, 200, 80, ${0.8 * flicker})`);
+                flameGrad.addColorStop(0.5, `rgba(255, 120, 40, ${0.6 * flicker})`);
+                flameGrad.addColorStop(1, `rgba(255, 50, 10, 0)`);
+                
+                // Upper flame tongue
+                ctx.beginPath();
+                ctx.moveTo(x, centerY - 22 * scale);
+                ctx.quadraticCurveTo(
+                    x + flameLength * 0.6, centerY - (35 + Math.sin(time + i) * 8) * scale,
+                    x + flameLength, centerY - (25 + Math.sin(time * 1.3 + i) * 5) * scale
+                );
+                ctx.quadraticCurveTo(
+                    x + flameLength * 0.4, centerY - 20 * scale,
+                    x, centerY - 18 * scale
+                );
+                ctx.closePath();
+                ctx.fillStyle = flameGrad;
+                ctx.fill();
+                
+                // Lower flame tongue
+                ctx.beginPath();
+                ctx.moveTo(x, centerY + 22 * scale);
+                ctx.quadraticCurveTo(
+                    x + flameLength * 0.6, centerY + (35 + Math.sin(time + i + 1) * 8) * scale,
+                    x + flameLength, centerY + (25 + Math.sin(time * 1.3 + i + 1) * 5) * scale
+                );
+                ctx.quadraticCurveTo(
+                    x + flameLength * 0.4, centerY + 20 * scale,
+                    x, centerY + 18 * scale
+                );
+                ctx.closePath();
+                ctx.fillStyle = flameGrad;
+                ctx.fill();
             }
+            
+            // Central core flame - bright white/yellow center
+            const coreGrad = ctx.createRadialGradient(
+                (startX + endX) / 2 + 20 * scale, centerY, 3 * scale,
+                (startX + endX) / 2 + 20 * scale, centerY, 45 * scale
+            );
+            coreGrad.addColorStop(0, 'rgba(255, 255, 240, 0.95)');
+            coreGrad.addColorStop(0.2, 'rgba(255, 220, 120, 0.7)');
+            coreGrad.addColorStop(0.5, 'rgba(255, 150, 50, 0.4)');
+            coreGrad.addColorStop(1, 'rgba(255, 80, 20, 0)');
+            
+            ctx.beginPath();
+            ctx.ellipse((startX + endX) / 2 + 20 * scale, centerY, 50 * scale, 30 * scale, 0, 0, Math.PI * 2);
+            ctx.fillStyle = coreGrad;
+            ctx.fill();
         }
     }
-    
-    drawFlameSprite(ctx, x, y, engineData) {
-        const thrust = engineData?.thrust || 10000;
-        const intensity = Math.min(1, thrust / 50000);
+
+    drawNozzle(section, scale, centerY, engineData) {
+        const ctx = this.ctx;
+        const startX = section.start * scale;
+        const endX = section.end * scale;
+        const startRadius = section.topRadius * scale;
+        const endRadius = section.bottomRadius * scale;
         
-        // Smooth animated flame using sine waves
-        this.flamePhase += 0.02;
+        // Nozzle petals (variable geometry appearance)
+        const petalCount = 12;
+        for (let i = 0; i < petalCount; i++) {
+            const angle = (i / petalCount) * Math.PI * 2;
+            
+            if (Math.abs(Math.sin(angle)) > 0.1) {
+                const startY = centerY + startRadius * Math.sin(angle);
+                const endY = centerY + endRadius * Math.sin(angle);
+                const opacity = 0.4 + Math.abs(Math.cos(angle)) * 0.4;
+                
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.lineTo(endX + 5 * scale, endY * 0.95 + centerY * 0.05);
+                ctx.lineTo(startX + 10 * scale, startY);
+                ctx.closePath();
+                
+                ctx.fillStyle = `rgba(70, 80, 90, ${opacity})`;
+                ctx.fill();
+                ctx.strokeStyle = `rgba(50, 60, 70, ${opacity})`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+        }
         
-        const flameHeight = 30 + intensity * 40;
-        const flameWidth = 8 + intensity * 6;
-        
-        // Create flame gradient
-        const gradient = ctx.createLinearGradient(x, y, x, y + flameHeight);
-        gradient.addColorStop(0, `rgba(255, 200, 100, ${0.8 * intensity})`);
-        gradient.addColorStop(0.3, `rgba(255, 120, 50, ${0.6 * intensity})`);
-        gradient.addColorStop(0.7, `rgba(255, 60, 20, ${0.3 * intensity})`);
-        gradient.addColorStop(1, 'rgba(255, 30, 10, 0)');
-        
-        ctx.fillStyle = gradient;
-        
-        // Draw smooth flame shape
+        // Nozzle exit ring
         ctx.beginPath();
-        ctx.moveTo(x - flameWidth / 2, y);
+        ctx.ellipse(endX, centerY, 5 * scale, endRadius, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = '#4a5560';
+        ctx.lineWidth = 2;
+        ctx.stroke();
         
-        // Use bezier curves for smooth flame edges
-        const waveOffset = Math.sin(this.flamePhase + x * 0.1) * 3;
-        const midY = y + flameHeight * 0.5;
-        
-        ctx.bezierCurveTo(
-            x - flameWidth / 2 + waveOffset, midY,
-            x - 2 + waveOffset * 0.5, y + flameHeight * 0.8,
-            x, y + flameHeight
-        );
-        ctx.bezierCurveTo(
-            x + 2 - waveOffset * 0.5, y + flameHeight * 0.8,
-            x + flameWidth / 2 - waveOffset, midY,
-            x + flameWidth / 2, y
-        );
-        ctx.closePath();
-        ctx.fill();
-    }
-
-    drawTurbineBlades(engineData) {
-        const ctx = this.ctx;
-        const stages = 3; // Reduced for clarity
-        // Turbine is after the combustor
-        const startX = this.geometry.innerTop[3].x + 10;
-        const endX = this.geometry.innerTop[this.geometry.innerTop.length - 1].x - 10;
-        const stageSpacing = (endX - startX) / (stages + 1);
-        
-        const rpm = engineData?.rpm || 8000;
-        
-        ctx.lineCap = 'round';
-        
-        for (let stage = 1; stage <= stages; stage++) {
-            const x = startX + stage * stageSpacing;
-            const topY = this.getInnerY(x, true);
-            const bottomY = this.getInnerY(x, false);
-            const outerTopY = this.getOuterY(x, true);
-            const outerBottomY = this.getOuterY(x, false);
+        // Exhaust plume
+        const thrust = engineData?.thrust || 0;
+        if (thrust > 5000) {
+            const intensity = Math.min(1, thrust / 80000);
+            const afterburner = engineData?.afterburner_active;
             
-            // Turbine blade color (orange/yellow for hot section)
-            const stageProgress = stage / stages;
-            ctx.strokeStyle = `rgba(255, ${140 + stageProgress * 50}, ${50 + stageProgress * 30}, 0.8)`;
-            ctx.lineWidth = 2.5;
-            
-            // Draw blades
-            const bladeCount = 5;
-            const rotationOffset = -this.bladeRotation * stage * 0.8; // Counter-rotate
-            
-            for (let b = 0; b < bladeCount; b++) {
-                const angle = (b / bladeCount) * Math.PI + rotationOffset;
-                const bladeLength = 0.9;
-                const offsetX = Math.sin(angle) * 6;
-                
-                // Top blades (angled backward for energy extraction)
-                const yTopStart = topY;
-                const yTopEnd = topY + (outerTopY - topY) * bladeLength;
-                
-                ctx.beginPath();
-                ctx.moveTo(x + offsetX * 0.2, yTopStart);
-                ctx.lineTo(x + offsetX - 4, yTopEnd);
-                ctx.stroke();
-                
-                // Bottom blades
-                const yBottomStart = bottomY;
-                const yBottomEnd = bottomY + (outerBottomY - bottomY) * bladeLength;
-                
-                ctx.beginPath();
-                ctx.moveTo(x + offsetX * 0.2, yBottomStart);
-                ctx.lineTo(x + offsetX - 4, yBottomEnd);
-                ctx.stroke();
+            const plumeGrad = ctx.createLinearGradient(endX, 0, endX + 100 * scale, 0);
+            if (afterburner) {
+                plumeGrad.addColorStop(0, `rgba(255, 200, 100, ${intensity * 0.8})`);
+                plumeGrad.addColorStop(0.3, `rgba(255, 120, 50, ${intensity * 0.6})`);
+                plumeGrad.addColorStop(0.6, `rgba(200, 80, 30, ${intensity * 0.3})`);
+                plumeGrad.addColorStop(1, 'rgba(150, 50, 20, 0)');
+            } else {
+                plumeGrad.addColorStop(0, `rgba(200, 180, 160, ${intensity * 0.4})`);
+                plumeGrad.addColorStop(0.5, `rgba(150, 140, 130, ${intensity * 0.2})`);
+                plumeGrad.addColorStop(1, 'rgba(100, 100, 100, 0)');
             }
+            
+            ctx.beginPath();
+            ctx.moveTo(endX, centerY - endRadius * 0.8);
+            ctx.quadraticCurveTo(endX + 60 * scale, centerY, endX + 120 * scale, centerY);
+            ctx.quadraticCurveTo(endX + 60 * scale, centerY, endX, centerY + endRadius * 0.8);
+            ctx.closePath();
+            ctx.fillStyle = plumeGrad;
+            ctx.fill();
         }
     }
 
-    drawStationLabels(engineData) {
+    drawCenterShaft(sections, scale, centerY) {
         const ctx = this.ctx;
+        const startX = sections.intake.start * scale + 20 * scale;
+        const endX = sections.turbine.end * scale;
+        const shaftRadius = 15 * scale;
         
-        // Calculate label Y position (above the engine, not cut off)
-        const labelY = 22; // Fixed position from top
-        const sublabelY = labelY + 14;
+        // Main shaft
+        ctx.beginPath();
+        ctx.moveTo(startX, centerY - shaftRadius);
+        ctx.lineTo(endX, centerY - shaftRadius);
+        ctx.lineTo(endX, centerY + shaftRadius);
+        ctx.lineTo(startX, centerY + shaftRadius);
+        ctx.closePath();
         
-        this.stations.forEach(station => {
-            // Station name with shadow for readability
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-            ctx.shadowBlur = 4;
-            ctx.fillStyle = '#4a90e2';
-            ctx.font = 'bold 12px Arial, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(station.name, station.x, labelY);
+        ctx.fillStyle = this.createMetallicGradient(startX, centerY - shaftRadius, startX, centerY + shaftRadius, 60);
+        ctx.fill();
+        ctx.strokeStyle = '#3a4550';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
+
+    drawLabels(sections, scale, centerY) {
+        const ctx = this.ctx;
+        const labelY = this.height - 25;
+        
+        ctx.fillStyle = '#9aa5b0';
+        ctx.font = `${12 * scale}px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        
+        const labels = [
+            { name: 'Intake', x: (sections.intake.start + sections.intake.end) / 2 },
+            { name: 'Compressor', x: (sections.compressor.start + sections.compressor.end) / 2 },
+            { name: 'Combustor', x: (sections.combustor.start + sections.combustor.end) / 2 },
+            { name: 'Turbine', x: (sections.turbine.start + sections.turbine.end) / 2 },
+            { name: 'Afterburner', x: (sections.afterburner.start + sections.afterburner.end) / 2 },
+            { name: 'Nozzle', x: (sections.nozzle.start + sections.nozzle.end) / 2 }
+        ];
+        
+        labels.forEach(label => {
+            const x = label.x * scale;
             
-            // Station number
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-            ctx.font = '10px Arial, sans-serif';
-            ctx.fillText(station.label, station.x, sublabelY);
+            // Vertical line
+            ctx.beginPath();
+            ctx.moveTo(x, centerY + 95 * scale);
+            ctx.lineTo(x, labelY - 10);
+            ctx.strokeStyle = 'rgba(150, 160, 170, 0.4)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
             
-            ctx.shadowBlur = 0;
-            
-            // Temperature - position BELOW the engine, not on the hub
-            const temp = this.getStationTemp(station.id, engineData);
-            const tempY = this.centerY + 85; // Below the engine
-            
-            // Temperature color based on value
-            const tempColor = this.getTemperatureColor(temp);
-            ctx.fillStyle = tempColor;
-            ctx.font = 'bold 11px Arial, sans-serif';
-            ctx.fillText(`${Math.round(temp - 273.15)}°C`, station.x, tempY);
+            // Label text
+            ctx.fillText(label.name, x, labelY);
         });
     }
-    
-    getTemperatureColor(temp) {
-        if (temp < 400) return '#4a9eff';      // Cold - blue
-        if (temp < 700) return '#7ac4ff';      // Cool - light blue
-        if (temp < 1000) return '#ffc107';     // Warm - yellow
-        if (temp < 1400) return '#ff9800';     // Hot - orange
-        return '#ff5722';                       // Very hot - red-orange
-    }
 
-    drawAfterburner() {
-        const ctx = this.ctx;
-        const startX = this.geometry.outerTop[6].x;
-        const endX = this.geometry.outerTop[7].x;
+    // Get the flow channel bounds at a given x position
+    getFlowBounds(x) {
+        const scale = this.scale;
+        const xUnscaled = x / scale;
         
-        // Animated afterburner flames
-        const time = Date.now() / 100;
-        
-        for (let layer = 0; layer < 3; layer++) {
-            ctx.globalAlpha = 0.5 - layer * 0.12;
-            
-            const gradient = ctx.createLinearGradient(startX, 0, endX + 120, 0);
-            gradient.addColorStop(0, 'rgba(255, 220, 150, 0.9)');
-            gradient.addColorStop(0.3, 'rgba(255, 150, 80, 0.7)');
-            gradient.addColorStop(0.6, 'rgba(255, 80, 40, 0.4)');
-            gradient.addColorStop(1, 'rgba(255, 40, 20, 0)');
-            
-            ctx.fillStyle = gradient;
-            
-            const topY = this.getOuterY(startX, true);
-            const bottomY = this.getOuterY(startX, false);
-            const flameHeight = (bottomY - topY) * (0.8 + layer * 0.15);
-            const flameLength = 130 + layer * 25 + Math.sin(time + layer) * 8;
-            
-            ctx.beginPath();
-            ctx.ellipse(
-                startX + flameLength / 2, 
-                this.centerY, 
-                flameLength / 2, 
-                flameHeight / 2, 
-                0, 0, Math.PI * 2
-            );
-            ctx.fill();
-        }
-        
-        ctx.globalAlpha = 1.0;
-        
-        // Afterburner label
-        ctx.fillStyle = '#ff4400';
-        ctx.font = 'bold 11px Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.shadowColor = 'rgba(255, 100, 0, 0.5)';
-        ctx.shadowBlur = 6;
-        ctx.fillText('AFTERBURNER', (startX + endX) / 2, 22);
-        ctx.shadowBlur = 0;
-    }
-
-    getStationTemp(station, engineData) {
-        const temps = {
-            0: engineData?.ambient_temp || 288,
-            2: engineData?.compressor_exit_temp || 600,
-            3: engineData?.combustor_exit_temp || 1400,
-            4: engineData?.turbine_exit_temp || 900,
-            5: engineData?.exhaust_temp || 600
+        // Engine section boundaries
+        const sections = {
+            intake: { start: 50, end: 150, outerR: 85, hubR: 25 },
+            compressor: { start: 150, end: 450, outerR: 90, hubStartR: 20, hubEndR: 40 },
+            combustor: { start: 450, end: 620, outerR: 85, hubR: 35 },
+            turbine: { start: 620, end: 780, outerR: 80, hubStartR: 30, hubEndR: 22 },
+            afterburner: { start: 780, end: 950, outerR: 75, hubR: 20 },
+            nozzle: { start: 950, end: 1150, outerStartR: 70, outerEndR: 45, hubR: 0 }
         };
-        return temps[station] || 288;
-    }
-
-    calculateVelocity(x, engineData) {
-        const rpm = engineData?.rpm || 8000;
-        const airFlow = engineData?.air_flow || 50;
-        const thrust = engineData?.thrust || 40000;
-        const afterburner = engineData?.afterburner_active || false;
         
-        // UNIFORM velocity across the engine for consistent particle density
-        // Slight variations for visual interest, but NOT enough to thin out particles
-        let velocity = 60;
-        const rpmFactor = 0.8 + 0.4 * (rpm / 15000); // Range 0.8 to 1.2
-        const flowFactor = 0.9 + 0.2 * (airFlow / 100); // Range 0.9 to 1.1
+        let outerRadius, hubRadius;
         
-        if (x < this.stations[1].x) {
-            // Inlet
-            velocity = 50 * flowFactor;
-        } else if (x < this.stations[2].x) {
-            // Compressor
-            velocity = 55 * rpmFactor * flowFactor;
-        } else if (x < this.stations[3].x) {
+        if (xUnscaled < sections.intake.start) {
+            // Before intake - open air
+            outerRadius = 85;
+            hubRadius = 0;
+        } else if (xUnscaled < sections.intake.end) {
+            // Intake
+            outerRadius = sections.intake.outerR;
+            hubRadius = sections.intake.hubR * ((xUnscaled - sections.intake.start) / (sections.intake.end - sections.intake.start));
+        } else if (xUnscaled < sections.compressor.end) {
+            // Compressor - hub grows
+            const progress = (xUnscaled - sections.compressor.start) / (sections.compressor.end - sections.compressor.start);
+            outerRadius = sections.compressor.outerR;
+            hubRadius = sections.compressor.hubStartR + progress * (sections.compressor.hubEndR - sections.compressor.hubStartR);
+        } else if (xUnscaled < sections.combustor.end) {
             // Combustor
-            velocity = 60 * flowFactor;
-        } else if (x < this.stations[4].x) {
-            // Turbine
-            velocity = 65 * rpmFactor * flowFactor;
+            outerRadius = sections.combustor.outerR;
+            hubRadius = sections.combustor.hubR;
+        } else if (xUnscaled < sections.turbine.end) {
+            // Turbine - hub shrinks
+            const progress = (xUnscaled - sections.turbine.start) / (sections.turbine.end - sections.turbine.start);
+            outerRadius = sections.turbine.outerR;
+            hubRadius = sections.turbine.hubStartR + progress * (sections.turbine.hubEndR - sections.turbine.hubStartR);
+        } else if (xUnscaled < sections.afterburner.end) {
+            // Afterburner
+            outerRadius = sections.afterburner.outerR;
+            hubRadius = sections.afterburner.hubR;
+        } else if (xUnscaled < sections.nozzle.end) {
+            // Nozzle - converges
+            const progress = (xUnscaled - sections.nozzle.start) / (sections.nozzle.end - sections.nozzle.start);
+            outerRadius = sections.nozzle.outerStartR + progress * (sections.nozzle.outerEndR - sections.nozzle.outerStartR);
+            hubRadius = 0;
         } else {
-            // Nozzle - slightly faster but not too much
-            velocity = 70 * flowFactor;
-            if (afterburner) {
-                velocity *= 1.2;
-            }
+            // Exit
+            outerRadius = 45;
+            hubRadius = 0;
         }
         
-        return Math.max(40, velocity);
+        return {
+            outer: outerRadius * scale,
+            hub: hubRadius * scale
+        };
     }
 
-    getVelocityColor(velocity) {
-        // Adjusted for new velocity range (40-90)
-        const minVel = 40;
-        const maxVel = 90;
-        const normalized = Math.min(1, Math.max(0, (velocity - minVel) / (maxVel - minVel)));
-        
-        // Color gradient based on engine section: green (inlet) -> yellow -> orange -> red (exhaust)
-        if (normalized < 0.25) {
-            // Green (inlet/compressor entry)
-            const t = normalized / 0.25;
-            return `rgb(${Math.round(80 + 175 * t)}, 255, ${Math.round(100 * (1 - t))})`;
-        } else if (normalized < 0.5) {
-            // Yellow-green to yellow (compressor)
-            const t = (normalized - 0.25) / 0.25;
-            return `rgb(255, 255, ${Math.round(50 * (1 - t))})`;
-        } else if (normalized < 0.75) {
-            // Yellow to orange (combustor/turbine)
-            const t = (normalized - 0.5) / 0.25;
-            return `rgb(255, ${Math.round(255 - 80 * t)}, 0)`;
-        } else {
-            // Orange to red-orange (nozzle/exhaust)
-            const t = (normalized - 0.75) / 0.25;
-            return `rgb(255, ${Math.round(175 - 100 * t)}, ${Math.round(50 * t)})`;
-        }
-    }
-
+    // Particle system for airflow visualization
     spawnParticle(engineData) {
-        // Always spawn - consistent rate to fill the engine
-        const startX = this.geometry.outerTop[0].x;
-        const streamline = Math.random();
+        // Spawn in upper or lower channel
+        const isUpper = Math.random() > 0.5;
+        const channelPosition = Math.random(); // 0 = near hub, 1 = near outer wall
+        
+        const bounds = this.getFlowBounds(20 * this.scale);
+        const channelHeight = bounds.outer - bounds.hub;
+        
+        let y;
+        if (isUpper) {
+            // Upper channel (above centerline)
+            y = this.centerY - bounds.hub - channelPosition * channelHeight;
+        } else {
+            // Lower channel (below centerline)
+            y = this.centerY + bounds.hub + channelPosition * channelHeight;
+        }
         
         this.particles.push({
-            x: startX,
-            y: this.getFlowPathY(startX, streamline),
-            streamline: streamline,
-            velocity: this.calculateVelocity(startX, engineData),
-            size: 2.5 + Math.random() * 1.5, // Moderate size
-            life: 1.0,
-            trail: []
+            x: 20 * this.scale,
+            y: y,
+            isUpper: isUpper,
+            channelPosition: channelPosition, // How far from hub (0) to outer wall (1)
+            velocity: 80 + Math.random() * 40,
+            size: 3 + Math.random() * 1.5, // Larger particles
+            life: 1.0
         });
     }
 
     updateParticle(particle, deltaTime, engineData) {
-        // Store trail (reduced length for performance)
-        particle.trail.push({ x: particle.x, y: particle.y });
-        if (particle.trail.length > 5) {
-            particle.trail.shift();
+        const rpm = engineData?.rpm || 8000;
+        // Much more dramatic speed difference: idle ~0.3x, combat ~2.5x
+        const velocityFactor = 0.15 + (rpm / 6000) * 1.0;
+        
+        // Move forward
+        particle.x += particle.velocity * velocityFactor * deltaTime * 60;
+        
+        // Get current flow bounds and update Y to follow the channel
+        const bounds = this.getFlowBounds(particle.x);
+        const channelHeight = bounds.outer - bounds.hub;
+        
+        // Calculate target Y based on channel position
+        let targetY;
+        if (particle.isUpper) {
+            targetY = this.centerY - bounds.hub - particle.channelPosition * channelHeight;
+        } else {
+            targetY = this.centerY + bounds.hub + particle.channelPosition * channelHeight;
         }
         
-        // Calculate velocity based on position
-        particle.velocity = this.calculateVelocity(particle.x, engineData);
+        // Smoothly interpolate Y position to follow the channel
+        particle.y += (targetY - particle.y) * 0.2;
         
-        // Move particle - good speed to see flow across engine
-        const pixelsPerSecond = particle.velocity * 2.5; // Faster movement
-        const deltaX = (pixelsPerSecond / 60) * deltaTime * 60;
-        particle.x += deltaX;
+        // Add slight turbulence
+        particle.y += (Math.random() - 0.5) * 0.3;
         
-        // Follow flow path directly (no lag that could cause particles to get stuck)
-        const targetY = this.getFlowPathY(particle.x, particle.streamline);
-        particle.y = targetY;
-        
-        // Slight turbulence in combustor for visual effect
-        if (particle.x > this.stations[2].x && particle.x < this.stations[3].x) {
-            particle.y += (Math.random() - 0.5) * 2;
+        // Clamp to stay within flow channel
+        const minY = this.centerY - bounds.outer + 3;
+        const maxY = this.centerY + bounds.outer - 3;
+        if (particle.isUpper) {
+            const hubLimit = this.centerY - bounds.hub - 2;
+            particle.y = Math.max(minY, Math.min(hubLimit, particle.y));
+        } else {
+            const hubLimit = this.centerY + bounds.hub + 2;
+            particle.y = Math.min(maxY, Math.max(hubLimit, particle.y));
         }
         
-        // Only fade out at the very end of the nozzle
-        const nozzleEnd = this.geometry.outerTop[7].x;
-        if (particle.x > nozzleEnd * 0.9) {
-            const fadeProgress = (particle.x - nozzleEnd * 0.9) / (nozzleEnd * 0.2);
-            particle.life = 1.0 - Math.min(1, fadeProgress);
+        // Fade out at nozzle exit
+        if (particle.x > 1050 * this.scale) {
+            particle.life -= 0.04;
         }
         
-        // Afterburner size increase
-        const nozzleStart = this.stations[4].x;
-        if (particle.x > nozzleStart && engineData?.afterburner_active) {
-            particle.size = Math.min(particle.size * 1.01, 5);
-        }
-        
-        return particle.life > 0.05 && particle.x < this.width + 50;
+        return particle.life > 0 && particle.x < this.width + 50;
     }
 
     drawParticle(particle) {
-        const color = this.getVelocityColor(particle.velocity);
-        const alpha = Math.pow(particle.life, 0.3); // Higher alpha for visibility
+        const ctx = this.ctx;
+        const alpha = particle.life * 0.8; // Brighter particles
         
-        this.ctx.save();
+        // Color based on position (temperature)
+        const progress = particle.x / (1100 * this.scale);
+        let r, g, b;
         
-        // Draw motion trail
-        if (particle.trail.length > 1) {
-            this.ctx.strokeStyle = color.replace('rgb', 'rgba').replace(')', `, ${alpha * 0.3})`);
-            this.ctx.lineWidth = particle.size * 0.5;
-            this.ctx.lineCap = 'round';
-            this.ctx.lineJoin = 'round';
-            
-            this.ctx.beginPath();
-            this.ctx.moveTo(particle.trail[0].x, particle.trail[0].y);
-            for (let i = 1; i < particle.trail.length; i++) {
-                this.ctx.lineTo(particle.trail[i].x, particle.trail[i].y);
-            }
-            this.ctx.stroke();
+        if (progress < 0.15) {
+            // Intake air (cyan/light blue)
+            r = 120;
+            g = 200;
+            b = 255;
+        } else if (progress < 0.4) {
+            // Compressor (blue to cyan)
+            const t = (progress - 0.15) / 0.25;
+            r = 120 + t * 80;
+            g = 200 - t * 30;
+            b = 255 - t * 55;
+        } else if (progress < 0.55) {
+            // Combustor (orange/yellow hot)
+            const t = (progress - 0.4) / 0.15;
+            r = 255;
+            g = 200 - t * 100;
+            b = 50;
+        } else if (progress < 0.7) {
+            // Turbine (orange)
+            r = 255;
+            g = 140;
+            b = 60;
+        } else if (progress < 0.85) {
+            // Afterburner (bright orange/red if AB active)
+            r = 255;
+            g = 120;
+            b = 40;
+        } else {
+            // Exhaust (fading orange)
+            r = 255;
+            g = 150;
+            b = 80;
         }
         
-        // Draw particle with strong glow
-        this.ctx.shadowBlur = 12;
-        this.ctx.shadowColor = color;
-        this.ctx.fillStyle = color.replace('rgb', 'rgba').replace(')', `, ${alpha})`);
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        ctx.fill();
         
-        this.ctx.beginPath();
-        this.ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-        this.ctx.fill();
-        
-        // Bright white core for all particles
-        this.ctx.shadowBlur = 4;
-        this.ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.5})`;
-            this.ctx.beginPath();
-            this.ctx.arc(particle.x, particle.y, particle.size * 0.4, 0, Math.PI * 2);
-            this.ctx.fill();
-        
-        this.ctx.restore();
+        // Add glow effect for hot particles
+        if (progress > 0.4) {
+            ctx.beginPath();
+            ctx.arc(particle.x, particle.y, particle.size * 1.8, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.2})`;
+            ctx.fill();
+        }
     }
 
     animate(engineData) {
         const now = Date.now();
-        const deltaTime = Math.min((now - this.lastTime) / 1000, 0.05); // Cap delta for smoother animation
+        const deltaTime = Math.min((now - this.lastTime) / 1000, 0.05);
         this.lastTime = now;
         this.frameCount++;
         
         const latestData = window.currentEngineData || engineData || {};
         
-        // Clear canvas completely each frame (no motion blur that hides particles)
-        this.ctx.fillStyle = 'rgb(10, 10, 12)';
+        // Clear canvas with dark background
+        this.ctx.fillStyle = '#12161a';
         this.ctx.fillRect(0, 0, this.width, this.height);
         
-        // Draw engine components
-        this.drawComponents(latestData);
+        // Draw engine
+        this.drawEngine(latestData);
         
-        // Spawn new particles - high rate for visible flow
+        // Spawn particles - spawn many per frame for dense flow
         const rpm = latestData?.rpm || 8000;
-        const airFlow = latestData?.corrected_air_flow || latestData?.air_flow || 50;
+        // Higher spawn rate at higher RPM to compensate for faster movement
+        const spawnRate = Math.max(10, Math.floor(rpm / 400)); // Even more particles at higher RPM
         
-        // Spawn 2 particles per frame for clean visible flow
-        const spawnCount = 2;
-        
-        for (let i = 0; i < spawnCount; i++) {
+        for (let i = 0; i < spawnRate; i++) {
             this.spawnParticle(latestData);
         }
-        
-        // Keep particle count reasonable - particles naturally exit when they leave screen
-        // No arbitrary limit needed - updateParticle removes them when x > width
         
         // Update and draw particles
         this.particles = this.particles.filter(particle => {
@@ -776,7 +840,11 @@ class EngineFlowAnimator {
             return alive;
         });
         
-        // Use requestAnimationFrame for smooth 60fps
+        // Limit particles
+        if (this.particles.length > 1500) {
+            this.particles = this.particles.slice(-1500);
+        }
+        
         this.animationId = requestAnimationFrame(() => this.animate(latestData));
     }
 
@@ -800,6 +868,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
         const flowAnimator = new EngineFlowAnimator('engine-visualization');
         window.engineFlowAnimator = flowAnimator;
-        console.log('Turbojet cross-section visualization initialized (smooth, no overlaps)');
+        console.log('Realistic turbojet engine visualization initialized');
     }, 500);
 });
