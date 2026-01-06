@@ -695,24 +695,40 @@ class EngineFlowAnimator {
             y = this.centerY + bounds.hub + channelPosition * channelHeight;
         }
         
+        // Calculate velocity factor based on CURRENT engine state when particle spawns
+        // This prevents glitching when RPM changes - existing particles keep their speed
+        const rpm = engineData?.rpm || 8000;
+        const airFlow = engineData?.air_mass_flow || 30;
+        
+        // Combine RPM and air flow for velocity - dramatic difference between idle and combat
+        const rpmFactor = 0.2 + (rpm / 5000) * 1.0;  // 0.6 at 2000rpm, 2.6 at 12000rpm
+        const airFactor = 0.5 + (airFlow / 100) * 0.8; // 0.74 at 30, 1.46 at 120
+        const speedMultiplier = rpmFactor * airFactor;
+        
+        // Store heat level for color (based on engine state at spawn)
+        const thrust = engineData?.thrust || 10000;
+        const heatLevel = Math.min(1, thrust / 80000); // 0 to 1
+        
         this.particles.push({
             x: 20 * this.scale,
             y: y,
             isUpper: isUpper,
-            channelPosition: channelPosition, // How far from hub (0) to outer wall (1)
-            velocity: 80 + Math.random() * 40,
-            size: 3 + Math.random() * 1.5, // Larger particles
+            channelPosition: channelPosition,
+            baseVelocity: 70 + Math.random() * 30,
+            speedMultiplier: speedMultiplier, // Locked in at spawn time
+            heatLevel: heatLevel, // Locked in at spawn time for color
+            size: 3 + Math.random() * 1.5,
             life: 1.0
         });
     }
 
     updateParticle(particle, deltaTime, engineData) {
-        const rpm = engineData?.rpm || 8000;
-        // Much more dramatic speed difference: idle ~0.3x, combat ~2.5x
-        const velocityFactor = 0.15 + (rpm / 6000) * 1.0;
+        // Use particle's own speed multiplier (set at spawn) - prevents glitching on RPM change
+        // Particles keep moving at their spawned speed, only new particles get new speed
+        const velocity = particle.baseVelocity * particle.speedMultiplier;
         
-        // Move forward
-        particle.x += particle.velocity * velocityFactor * deltaTime * 60;
+        // Move forward - always positive, never backward
+        particle.x += Math.max(0, velocity * deltaTime * 60);
         
         // Get current flow bounds and update Y to follow the channel
         const bounds = this.getFlowBounds(particle.x);
@@ -753,56 +769,65 @@ class EngineFlowAnimator {
 
     drawParticle(particle) {
         const ctx = this.ctx;
-        const alpha = particle.life * 0.8; // Brighter particles
+        const alpha = particle.life * 0.8;
         
-        // Color based on position (temperature)
+        // Color based on BOTH position AND engine heat level
         const progress = particle.x / (1100 * this.scale);
+        const heat = particle.heatLevel || 0.3; // Use particle's stored heat level
+        
         let r, g, b;
         
+        // Base colors shift warmer with higher heat level
         if (progress < 0.15) {
-            // Intake air (cyan/light blue)
-            r = 120;
-            g = 200;
-            b = 255;
+            // Intake air - more cyan at low power, more white/yellow at high power
+            r = 100 + heat * 80;
+            g = 180 + heat * 40;
+            b = 255 - heat * 50;
         } else if (progress < 0.4) {
-            // Compressor (blue to cyan)
+            // Compressor - blue-ish at low power, purple/pink at high power
             const t = (progress - 0.15) / 0.25;
-            r = 120 + t * 80;
-            g = 200 - t * 30;
-            b = 255 - t * 55;
+            r = 100 + t * 60 + heat * 100;
+            g = 160 + heat * 20 - t * 40;
+            b = 255 - t * 80 - heat * 80;
         } else if (progress < 0.55) {
-            // Combustor (orange/yellow hot)
+            // Combustor - yellow at low power, bright white/orange at high power
             const t = (progress - 0.4) / 0.15;
             r = 255;
-            g = 200 - t * 100;
-            b = 50;
+            g = 220 - t * 80 - heat * 40;
+            b = 80 - heat * 50;
         } else if (progress < 0.7) {
-            // Turbine (orange)
+            // Turbine - orange, more red at high power
             r = 255;
-            g = 140;
-            b = 60;
+            g = 160 - heat * 60;
+            b = 60 - heat * 30;
         } else if (progress < 0.85) {
-            // Afterburner (bright orange/red if AB active)
+            // Afterburner - bright orange/red, very red at high power
             r = 255;
-            g = 120;
-            b = 40;
+            g = 140 - heat * 80;
+            b = 40 - heat * 20;
         } else {
-            // Exhaust (fading orange)
+            // Exhaust - fading orange/red
             r = 255;
-            g = 150;
-            b = 80;
+            g = 160 - heat * 60;
+            b = 80 - heat * 40;
         }
+        
+        // Clamp values
+        r = Math.max(0, Math.min(255, Math.round(r)));
+        g = Math.max(0, Math.min(255, Math.round(g)));
+        b = Math.max(0, Math.min(255, Math.round(b)));
         
         ctx.beginPath();
         ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
         ctx.fill();
         
-        // Add glow effect for hot particles
-        if (progress > 0.4) {
+        // Add glow effect for hot particles (more glow at higher heat)
+        if (progress > 0.35 || heat > 0.5) {
+            const glowSize = particle.size * (1.5 + heat * 0.5);
             ctx.beginPath();
-            ctx.arc(particle.x, particle.y, particle.size * 1.8, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.2})`;
+            ctx.arc(particle.x, particle.y, glowSize, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.25 * (0.5 + heat)})`;
             ctx.fill();
         }
     }
