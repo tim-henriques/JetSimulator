@@ -77,7 +77,10 @@ def simulate():
         results['compressor_pr'] = compressor_pr
         results['fuel_flow'] = fuel_flow
         results['air_flow'] = air_flow
+        results['air_mass_flow'] = air_flow  # Alias for visualization
         results['rpm'] = rpm  # Estimated RPM from compressor PR
+        results['fuel_air_ratio'] = fuel_air_ratio  # For combustor visualization
+        results['afterburner_fuel'] = afterburner_fuel  # For afterburner visualization
         
         # Enhanced normalized values for 3D model control
         max_thrust = 80000.0 if afterburner_mode else 50000.0

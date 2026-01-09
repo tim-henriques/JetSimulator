@@ -33,7 +33,7 @@ class EngineFlowAnimator {
 
     setupCanvas() {
         if (!this.canvas.parentElement) {
-            this.container.appendChild(this.canvas);
+        this.container.appendChild(this.canvas);
         }
         this.resize();
         window.addEventListener('resize', () => this.resize());
@@ -225,13 +225,13 @@ class EngineFlowAnimator {
                     const startY = centerY + hubRadius * Math.sin(angle);
                     const endY = centerY + (hubRadius + bladeHeight) * Math.sin(angle);
                     const opacity = 0.4 + Math.cos(angle) * 0.6;
-                    
-                    ctx.beginPath();
+                
+                ctx.beginPath();
                     ctx.moveTo(bladeX, startY);
                     ctx.lineTo(bladeX + 8 * scale, endY);
                     ctx.strokeStyle = `rgba(120, 130, 145, ${opacity})`;
                     ctx.lineWidth = 2.5;
-                    ctx.stroke();
+                ctx.stroke();
                 }
             }
             
@@ -244,13 +244,13 @@ class EngineFlowAnimator {
                         const startY = centerY + hubRadius * Math.sin(angle);
                         const endY = centerY + (radius - 3 * scale) * Math.sin(angle);
                         const opacity = 0.3 + Math.cos(angle) * 0.5;
-                        
-                        ctx.beginPath();
+                    
+                    ctx.beginPath();
                         ctx.moveTo(statorX, startY);
                         ctx.lineTo(statorX - 5 * scale, endY);
                         ctx.strokeStyle = `rgba(90, 100, 115, ${opacity})`;
                         ctx.lineWidth = 2;
-                        ctx.stroke();
+                    ctx.stroke();
                     }
                 }
             }
@@ -303,26 +303,44 @@ class EngineFlowAnimator {
             ctx.stroke();
             
             // Bottom injector
-            ctx.beginPath();
+                ctx.beginPath();
             ctx.arc(x, centerY + outerRadius - 18 * scale, 4 * scale, 0, Math.PI * 2);
             ctx.fill();
-            ctx.stroke();
+                ctx.stroke();
         }
         
-        // Flame glow effect when running
+        // Flame glow effect - responds to fuel-air ratio and RPM
+        const fuelAirRatio = engineData?.fuel_air_ratio || 0.03;
+        const rpm = engineData?.rpm || 8000;
         const thrust = engineData?.thrust || 0;
-        if (thrust > 5000) {
-            const intensity = Math.min(1, thrust / 50000);
+        
+        // Combustor intensity based on fuel-air ratio (0.01 = lean, 0.08 = rich)
+        const fuelIntensity = Math.min(1, (fuelAirRatio - 0.01) / 0.06); // 0 at 0.01, 1 at 0.07
+        const rpmIntensity = Math.min(1, rpm / 12000);
+        const combinedIntensity = fuelIntensity * 0.6 + rpmIntensity * 0.4;
+        
+        // Always show some flame if engine is running
+        if (rpm > 1500 && fuelAirRatio > 0.01) {
+            const time = Date.now() / 150;
+            const flicker = 0.85 + Math.sin(time) * 0.15;
+            const intensity = combinedIntensity * flicker;
+            
+            // Flame color shifts from yellow (lean) to orange-red (rich)
+            const r = 255;
+            const g = Math.round(220 - fuelIntensity * 80);
+            const b = Math.round(100 - fuelIntensity * 60);
+            
             const flameGrad = ctx.createRadialGradient(
-                (startX + endX) / 2, centerY, 10 * scale,
-                (startX + endX) / 2, centerY, 50 * scale
+                (startX + endX) / 2, centerY, 5 * scale,
+                (startX + endX) / 2, centerY, (40 + combinedIntensity * 30) * scale
             );
-            flameGrad.addColorStop(0, `rgba(255, 200, 100, ${intensity * 0.4})`);
-            flameGrad.addColorStop(0.5, `rgba(255, 150, 50, ${intensity * 0.2})`);
-            flameGrad.addColorStop(1, 'rgba(255, 100, 20, 0)');
+            flameGrad.addColorStop(0, `rgba(255, 255, 200, ${intensity * 0.7})`);
+            flameGrad.addColorStop(0.3, `rgba(${r}, ${g}, ${b}, ${intensity * 0.5})`);
+            flameGrad.addColorStop(0.7, `rgba(${r}, ${g - 40}, ${b}, ${intensity * 0.2})`);
+            flameGrad.addColorStop(1, 'rgba(255, 80, 20, 0)');
             
             ctx.beginPath();
-            ctx.ellipse((startX + endX) / 2, centerY, 60 * scale, 40 * scale, 0, 0, Math.PI * 2);
+            ctx.ellipse((startX + endX) / 2, centerY, (50 + combinedIntensity * 20) * scale, (30 + combinedIntensity * 15) * scale, 0, 0, Math.PI * 2);
             ctx.fillStyle = flameGrad;
             ctx.fill();
         }
@@ -361,13 +379,13 @@ class EngineFlowAnimator {
                     const startY = centerY + hubRadius * Math.sin(angle);
                     const endY = centerY + (hubRadius + bladeHeight) * Math.sin(angle);
                     const opacity = 0.5 + Math.cos(angle) * 0.5;
-                    
-                    ctx.beginPath();
+                
+                ctx.beginPath();
                     ctx.moveTo(x + stageWidth * 0.4, startY);
                     ctx.lineTo(x + stageWidth * 0.4 - 10 * scale, endY);
                     ctx.strokeStyle = `rgba(100, 110, 125, ${opacity})`;
                     ctx.lineWidth = 4;
-                    ctx.stroke();
+                ctx.stroke();
                 }
             }
         }
@@ -417,43 +435,52 @@ class EngineFlowAnimator {
             ctx.stroke();
         }
         
-        // Afterburner flame when active - integrated with engine structure
-        if (engineData?.afterburner_active) {
+        // Afterburner flame - intensity based on afterburner_fuel slider (0.5 to 6.0)
+        const afterburnerFuel = engineData?.afterburner_fuel || 1.0;
+        const afterburnerActive = engineData?.afterburner_active || false;
+        
+        // Show afterburner flame based on fuel flow (even if not "active" in preset, show if fuel > 1.5)
+        const abIntensity = Math.min(1, (afterburnerFuel - 0.5) / 4.0); // 0 at 0.5, 1 at 4.5
+        const showAfterburner = afterburnerActive || afterburnerFuel > 1.5;
+        
+        if (showAfterburner && abIntensity > 0.1) {
             const time = Date.now() / 80;
             
-            // Background glow for entire afterburner section
+            // Background glow - intensity scales with fuel flow
             const bgGlow = ctx.createRadialGradient(
                 (startX + endX) / 2, centerY, 10 * scale,
-                (startX + endX) / 2, centerY, radius * 0.9
+                (startX + endX) / 2, centerY, radius * (0.6 + abIntensity * 0.4)
             );
-            bgGlow.addColorStop(0, 'rgba(255, 150, 50, 0.4)');
-            bgGlow.addColorStop(0.5, 'rgba(255, 100, 30, 0.2)');
+            bgGlow.addColorStop(0, `rgba(255, 150, 50, ${0.2 + abIntensity * 0.4})`);
+            bgGlow.addColorStop(0.5, `rgba(255, 100, 30, ${0.1 + abIntensity * 0.2})`);
             bgGlow.addColorStop(1, 'rgba(255, 50, 10, 0)');
             
             ctx.beginPath();
-            ctx.ellipse((startX + endX) / 2, centerY, (endX - startX) / 2, radius * 0.85, 0, 0, Math.PI * 2);
+            ctx.ellipse((startX + endX) / 2, centerY, (endX - startX) / 2, radius * (0.5 + abIntensity * 0.4), 0, 0, Math.PI * 2);
             ctx.fillStyle = bgGlow;
             ctx.fill();
             
-            // Draw flame tongues from each flame holder
+            // Draw flame tongues - size and brightness based on fuel flow
             for (let i = 0; i < barCount; i++) {
                 const x = startX + 30 * scale + (i / barCount) * (endX - startX - 60 * scale);
                 const flicker = 0.7 + Math.sin(time * 1.5 + i * 1.7) * 0.3;
-                const flameLength = (40 + Math.sin(time * 2 + i * 2.3) * 15) * scale;
+                const flameLength = (25 + abIntensity * 40 + Math.sin(time * 2 + i * 2.3) * 15 * abIntensity) * scale;
                 
-                // Create flame gradient
+                // Flame opacity scales with intensity
+                const flameOpacity = abIntensity * flicker;
+                
                 const flameGrad = ctx.createLinearGradient(x, centerY, x + flameLength, centerY);
-                flameGrad.addColorStop(0, `rgba(255, 255, 200, ${0.9 * flicker})`);
-                flameGrad.addColorStop(0.2, `rgba(255, 200, 80, ${0.8 * flicker})`);
-                flameGrad.addColorStop(0.5, `rgba(255, 120, 40, ${0.6 * flicker})`);
+                flameGrad.addColorStop(0, `rgba(255, 255, 200, ${0.9 * flameOpacity})`);
+                flameGrad.addColorStop(0.2, `rgba(255, 200, 80, ${0.8 * flameOpacity})`);
+                flameGrad.addColorStop(0.5, `rgba(255, 120, 40, ${0.6 * flameOpacity})`);
                 flameGrad.addColorStop(1, `rgba(255, 50, 10, 0)`);
                 
                 // Upper flame tongue
                 ctx.beginPath();
                 ctx.moveTo(x, centerY - 22 * scale);
                 ctx.quadraticCurveTo(
-                    x + flameLength * 0.6, centerY - (35 + Math.sin(time + i) * 8) * scale,
-                    x + flameLength, centerY - (25 + Math.sin(time * 1.3 + i) * 5) * scale
+                    x + flameLength * 0.6, centerY - (25 + abIntensity * 15 + Math.sin(time + i) * 8) * scale,
+                    x + flameLength, centerY - (20 + abIntensity * 10 + Math.sin(time * 1.3 + i) * 5) * scale
                 );
                 ctx.quadraticCurveTo(
                     x + flameLength * 0.4, centerY - 20 * scale,
@@ -467,8 +494,8 @@ class EngineFlowAnimator {
                 ctx.beginPath();
                 ctx.moveTo(x, centerY + 22 * scale);
                 ctx.quadraticCurveTo(
-                    x + flameLength * 0.6, centerY + (35 + Math.sin(time + i + 1) * 8) * scale,
-                    x + flameLength, centerY + (25 + Math.sin(time * 1.3 + i + 1) * 5) * scale
+                    x + flameLength * 0.6, centerY + (25 + abIntensity * 15 + Math.sin(time + i + 1) * 8) * scale,
+                    x + flameLength, centerY + (20 + abIntensity * 10 + Math.sin(time * 1.3 + i + 1) * 5) * scale
                 );
                 ctx.quadraticCurveTo(
                     x + flameLength * 0.4, centerY + 20 * scale,
@@ -479,18 +506,19 @@ class EngineFlowAnimator {
                 ctx.fill();
             }
             
-            // Central core flame - bright white/yellow center
+            // Central core flame - size and brightness based on fuel flow
+            const coreSize = (30 + abIntensity * 25) * scale;
             const coreGrad = ctx.createRadialGradient(
                 (startX + endX) / 2 + 20 * scale, centerY, 3 * scale,
-                (startX + endX) / 2 + 20 * scale, centerY, 45 * scale
+                (startX + endX) / 2 + 20 * scale, centerY, coreSize
             );
-            coreGrad.addColorStop(0, 'rgba(255, 255, 240, 0.95)');
-            coreGrad.addColorStop(0.2, 'rgba(255, 220, 120, 0.7)');
-            coreGrad.addColorStop(0.5, 'rgba(255, 150, 50, 0.4)');
+            coreGrad.addColorStop(0, `rgba(255, 255, 240, ${0.5 + abIntensity * 0.5})`);
+            coreGrad.addColorStop(0.2, `rgba(255, 220, 120, ${0.3 + abIntensity * 0.4})`);
+            coreGrad.addColorStop(0.5, `rgba(255, 150, 50, ${0.1 + abIntensity * 0.3})`);
             coreGrad.addColorStop(1, 'rgba(255, 80, 20, 0)');
             
             ctx.beginPath();
-            ctx.ellipse((startX + endX) / 2 + 20 * scale, centerY, 50 * scale, 30 * scale, 0, 0, Math.PI * 2);
+            ctx.ellipse((startX + endX) / 2 + 20 * scale, centerY, coreSize * 1.2, coreSize * 0.7, 0, 0, Math.PI * 2);
             ctx.fillStyle = coreGrad;
             ctx.fill();
         }
@@ -535,28 +563,50 @@ class EngineFlowAnimator {
         ctx.lineWidth = 2;
         ctx.stroke();
         
-        // Exhaust plume
+        // Exhaust plume - responds to RPM, fuel-air ratio, and afterburner fuel
+        const rpm = engineData?.rpm || 8000;
+        const fuelAirRatio = engineData?.fuel_air_ratio || 0.03;
+        const afterburnerFuel = engineData?.afterburner_fuel || 1.0;
         const thrust = engineData?.thrust || 0;
-        if (thrust > 5000) {
-            const intensity = Math.min(1, thrust / 80000);
-            const afterburner = engineData?.afterburner_active;
+        
+        // Calculate plume intensity from engine parameters
+        const rpmIntensity = Math.min(1, rpm / 12000);
+        const fuelIntensity = Math.min(1, (fuelAirRatio - 0.01) / 0.06);
+        const abIntensity = Math.min(1, (afterburnerFuel - 0.5) / 4.0);
+        const thrustIntensity = Math.min(1, thrust / 60000);
+        
+        // Combined intensity
+        const plumeIntensity = rpmIntensity * 0.3 + fuelIntensity * 0.3 + thrustIntensity * 0.4;
+        
+        // Show exhaust if engine is running
+        if (rpm > 1500 && plumeIntensity > 0.1) {
+            const afterburnerOn = engineData?.afterburner_active || afterburnerFuel > 2.0;
+            const plumeLength = (80 + plumeIntensity * 60 + abIntensity * 40) * scale;
             
-            const plumeGrad = ctx.createLinearGradient(endX, 0, endX + 100 * scale, 0);
-            if (afterburner) {
-                plumeGrad.addColorStop(0, `rgba(255, 200, 100, ${intensity * 0.8})`);
-                plumeGrad.addColorStop(0.3, `rgba(255, 120, 50, ${intensity * 0.6})`);
-                plumeGrad.addColorStop(0.6, `rgba(200, 80, 30, ${intensity * 0.3})`);
-                plumeGrad.addColorStop(1, 'rgba(150, 50, 20, 0)');
+            const plumeGrad = ctx.createLinearGradient(endX, 0, endX + plumeLength, 0);
+            
+            if (afterburnerOn && abIntensity > 0.3) {
+                // Bright afterburner exhaust - intensity based on afterburner fuel
+                const abOpacity = abIntensity * plumeIntensity;
+                plumeGrad.addColorStop(0, `rgba(255, 220, 120, ${abOpacity * 0.9})`);
+                plumeGrad.addColorStop(0.2, `rgba(255, 150, 60, ${abOpacity * 0.7})`);
+                plumeGrad.addColorStop(0.5, `rgba(255, 100, 40, ${abOpacity * 0.4})`);
+                plumeGrad.addColorStop(1, 'rgba(200, 60, 20, 0)');
             } else {
-                plumeGrad.addColorStop(0, `rgba(200, 180, 160, ${intensity * 0.4})`);
-                plumeGrad.addColorStop(0.5, `rgba(150, 140, 130, ${intensity * 0.2})`);
+                // Normal exhaust - dimmer, more gray
+                plumeGrad.addColorStop(0, `rgba(220, 200, 180, ${plumeIntensity * 0.5})`);
+                plumeGrad.addColorStop(0.3, `rgba(180, 160, 140, ${plumeIntensity * 0.3})`);
+                plumeGrad.addColorStop(0.6, `rgba(140, 130, 120, ${plumeIntensity * 0.15})`);
                 plumeGrad.addColorStop(1, 'rgba(100, 100, 100, 0)');
             }
             
+            // Plume shape expands with intensity
+            const plumeWidth = endRadius * (0.6 + plumeIntensity * 0.3);
+            
             ctx.beginPath();
-            ctx.moveTo(endX, centerY - endRadius * 0.8);
-            ctx.quadraticCurveTo(endX + 60 * scale, centerY, endX + 120 * scale, centerY);
-            ctx.quadraticCurveTo(endX + 60 * scale, centerY, endX, centerY + endRadius * 0.8);
+            ctx.moveTo(endX, centerY - plumeWidth);
+            ctx.quadraticCurveTo(endX + plumeLength * 0.5, centerY, endX + plumeLength, centerY);
+            ctx.quadraticCurveTo(endX + plumeLength * 0.5, centerY, endX, centerY + plumeWidth);
             ctx.closePath();
             ctx.fillStyle = plumeGrad;
             ctx.fill();
@@ -693,12 +743,14 @@ class EngineFlowAnimator {
         } else {
             // Lower channel (below centerline)
             y = this.centerY + bounds.hub + channelPosition * channelHeight;
-        }
-        
+    }
+
         // Calculate velocity factor based on CURRENT engine state when particle spawns
-        // This prevents glitching when RPM changes - existing particles keep their speed
+        // This prevents glitching when sliders change - existing particles keep their speed
         const rpm = engineData?.rpm || 8000;
         const airFlow = engineData?.air_mass_flow || 30;
+        const fuelAirRatio = engineData?.fuel_air_ratio || 0.03;
+        const afterburnerFuel = engineData?.afterburner_fuel || 1.0;
         
         // Combine RPM and air flow for velocity - dramatic difference between idle and combat
         const rpmFactor = 0.2 + (rpm / 5000) * 1.0;  // 0.6 at 2000rpm, 2.6 at 12000rpm
@@ -706,10 +758,13 @@ class EngineFlowAnimator {
         const speedMultiplier = rpmFactor * airFactor;
         
         // Store heat level for color (based on engine state at spawn)
-        const thrust = engineData?.thrust || 10000;
-        const heatLevel = Math.min(1, thrust / 80000); // 0 to 1
-        
-        this.particles.push({
+        // Heat is determined by: fuel-air ratio + afterburner fuel + RPM
+        const fuelHeat = (fuelAirRatio - 0.01) / 0.07; // 0 at 0.01, 1 at 0.08
+        const abHeat = (afterburnerFuel - 0.5) / 5.5; // 0 at 0.5, 1 at 6.0
+        const rpmHeat = rpm / 15000;
+        const heatLevel = Math.min(1, fuelHeat * 0.4 + abHeat * 0.3 + rpmHeat * 0.3);
+            
+            this.particles.push({
             x: 20 * this.scale,
             y: y,
             isUpper: isUpper,
