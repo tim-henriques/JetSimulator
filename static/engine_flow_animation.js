@@ -435,15 +435,15 @@ class EngineFlowAnimator {
             ctx.stroke();
         }
         
-        // Afterburner flame - intensity based on afterburner_fuel slider (0.5 to 6.0)
+        // Afterburner flame - only shows when afterburner_active is true from backend
         const afterburnerFuel = engineData?.afterburner_fuel || 1.0;
         const afterburnerActive = engineData?.afterburner_active || false;
         
-        // Show afterburner flame based on fuel flow (even if not "active" in preset, show if fuel > 1.5)
+        // Only show afterburner when it's actually active (from preset/backend)
+        // The slider controls intensity when active, but doesn't turn it on by itself
         const abIntensity = Math.min(1, (afterburnerFuel - 0.5) / 4.0); // 0 at 0.5, 1 at 4.5
-        const showAfterburner = afterburnerActive || afterburnerFuel > 1.5;
         
-        if (showAfterburner && abIntensity > 0.1) {
+        if (afterburnerActive && abIntensity > 0.1) {
             const time = Date.now() / 80;
             
             // Background glow - intensity scales with fuel flow
@@ -580,7 +580,7 @@ class EngineFlowAnimator {
         
         // Show exhaust if engine is running
         if (rpm > 1500 && plumeIntensity > 0.1) {
-            const afterburnerOn = engineData?.afterburner_active || afterburnerFuel > 2.0;
+            const afterburnerOn = engineData?.afterburner_active || false;
             const plumeLength = (80 + plumeIntensity * 60 + abIntensity * 40) * scale;
             
             const plumeGrad = ctx.createLinearGradient(endX, 0, endX + plumeLength, 0);
