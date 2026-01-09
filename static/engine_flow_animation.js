@@ -592,7 +592,7 @@ class EngineFlowAnimator {
                 plumeGrad.addColorStop(0.2, `rgba(255, 150, 60, ${abOpacity * 0.7})`);
                 plumeGrad.addColorStop(0.5, `rgba(255, 100, 40, ${abOpacity * 0.4})`);
                 plumeGrad.addColorStop(1, 'rgba(200, 60, 20, 0)');
-            } else {
+        } else {
                 // Normal exhaust - dimmer, more gray
                 plumeGrad.addColorStop(0, `rgba(220, 200, 180, ${plumeIntensity * 0.5})`);
                 plumeGrad.addColorStop(0.3, `rgba(180, 160, 140, ${plumeIntensity * 0.3})`);
@@ -728,50 +728,38 @@ class EngineFlowAnimator {
     }
 
     // Particle system for airflow visualization
+    // Particles store positions in ENGINE COORDINATES (0-1200 range) not pixels
+    // This prevents shifting when canvas/scale changes
     spawnParticle(engineData) {
         // Spawn in upper or lower channel
         const isUpper = Math.random() > 0.5;
         const channelPosition = Math.random(); // 0 = near hub, 1 = near outer wall
         
-        const bounds = this.getFlowBounds(20 * this.scale);
-        const channelHeight = bounds.outer - bounds.hub;
-        
-        let y;
-        if (isUpper) {
-            // Upper channel (above centerline)
-            y = this.centerY - bounds.hub - channelPosition * channelHeight;
-        } else {
-            // Lower channel (below centerline)
-            y = this.centerY + bounds.hub + channelPosition * channelHeight;
-    }
-
         // Calculate velocity factor based on CURRENT engine state when particle spawns
-        // This prevents glitching when sliders change - existing particles keep their speed
         const rpm = engineData?.rpm || 8000;
         const airFlow = engineData?.air_mass_flow || 30;
         const fuelAirRatio = engineData?.fuel_air_ratio || 0.03;
         const afterburnerFuel = engineData?.afterburner_fuel || 1.0;
         
         // Combine RPM and air flow for velocity - dramatic difference between idle and combat
-        const rpmFactor = 0.2 + (rpm / 5000) * 1.0;  // 0.6 at 2000rpm, 2.6 at 12000rpm
-        const airFactor = 0.5 + (airFlow / 100) * 0.8; // 0.74 at 30, 1.46 at 120
+        const rpmFactor = 0.2 + (rpm / 5000) * 1.0;
+        const airFactor = 0.5 + (airFlow / 100) * 0.8;
         const speedMultiplier = rpmFactor * airFactor;
         
-        // Store heat level for color (based on engine state at spawn)
-        // Heat is determined by: fuel-air ratio + afterburner fuel + RPM
-        const fuelHeat = (fuelAirRatio - 0.01) / 0.07; // 0 at 0.01, 1 at 0.08
-        const abHeat = (afterburnerFuel - 0.5) / 5.5; // 0 at 0.5, 1 at 6.0
+        // Store heat level for color
+        const fuelHeat = (fuelAirRatio - 0.01) / 0.07;
+        const abHeat = (afterburnerFuel - 0.5) / 5.5;
         const rpmHeat = rpm / 15000;
         const heatLevel = Math.min(1, fuelHeat * 0.4 + abHeat * 0.3 + rpmHeat * 0.3);
-            
+        
+        // Store position in ENGINE COORDINATES (not pixels) - immune to scale changes
             this.particles.push({
-            x: 20 * this.scale,
-            y: y,
-            isUpper: isUpper,
+            engineX: 20,  // Engine coordinate (0-1200 range)
             channelPosition: channelPosition,
+            isUpper: isUpper,
             baseVelocity: 70 + Math.random() * 30,
-            speedMultiplier: speedMultiplier, // Locked in at spawn time
-            heatLevel: heatLevel, // Locked in at spawn time for color
+            speedMultiplier: speedMultiplier,
+            heatLevel: heatLevel,
             size: 3 + Math.random() * 1.5,
             life: 1.0
         });
@@ -779,56 +767,62 @@ class EngineFlowAnimator {
 
     updateParticle(particle, deltaTime, engineData) {
         // Use particle's own speed multiplier (set at spawn) - prevents glitching on RPM change
-        // Particles keep moving at their spawned speed, only new particles get new speed
         const velocity = particle.baseVelocity * particle.speedMultiplier;
         
-        // Move forward - always positive, never backward
-        particle.x += Math.max(0, velocity * deltaTime * 60);
+        // Move forward in ENGINE COORDINATES (0-1200 range)
+        // Velocity needs to traverse ~1100 units in 1-4 seconds
+        // At 60fps (deltaTime=0.016), we need ~18-70 units/frame for 1-4 sec traversal
+        particle.engineX += velocity * deltaTime * 15;  // Higher multiplier for visible flow
         
-        // Get current flow bounds and update Y to follow the channel
-        const bounds = this.getFlowBounds(particle.x);
-        const channelHeight = bounds.outer - bounds.hub;
-        
-        // Calculate target Y based on channel position
-        let targetY;
-        if (particle.isUpper) {
-            targetY = this.centerY - bounds.hub - particle.channelPosition * channelHeight;
-        } else {
-            targetY = this.centerY + bounds.hub + particle.channelPosition * channelHeight;
-        }
-        
-        // Smoothly interpolate Y position to follow the channel
-        particle.y += (targetY - particle.y) * 0.2;
-        
-        // Add slight turbulence
-        particle.y += (Math.random() - 0.5) * 0.3;
-        
-        // Clamp to stay within flow channel
-        const minY = this.centerY - bounds.outer + 3;
-        const maxY = this.centerY + bounds.outer - 3;
-        if (particle.isUpper) {
-            const hubLimit = this.centerY - bounds.hub - 2;
-            particle.y = Math.max(minY, Math.min(hubLimit, particle.y));
-        } else {
-            const hubLimit = this.centerY + bounds.hub + 2;
-            particle.y = Math.min(maxY, Math.max(hubLimit, particle.y));
-        }
-        
-        // Fade out at nozzle exit
-        if (particle.x > 1050 * this.scale) {
+        // Fade out at nozzle exit (engine coordinate ~1100)
+        if (particle.engineX > 1050) {
             particle.life -= 0.04;
         }
         
-        return particle.life > 0 && particle.x < this.width + 50;
+        return particle.life > 0 && particle.engineX < 1200;
+    }
+    
+    // Get pixel position from engine coordinates
+    getParticlePixelPosition(particle) {
+        const scale = this.scale;
+        const pixelX = particle.engineX * scale;
+        
+        // Calculate Y based on flow bounds at this X position
+        const bounds = this.getFlowBounds(pixelX);
+        const channelHeight = bounds.outer - bounds.hub;
+        
+        let pixelY;
+        if (particle.isUpper) {
+            pixelY = this.centerY - bounds.hub - particle.channelPosition * channelHeight;
+        } else {
+            pixelY = this.centerY + bounds.hub + particle.channelPosition * channelHeight;
+        }
+        
+        // Add slight turbulence
+        pixelY += (Math.random() - 0.5) * 2;
+        
+        // Clamp Y to stay within flow channel
+        const minY = this.centerY - bounds.outer + 3;
+        const maxY = this.centerY + bounds.outer - 3;
+        if (particle.isUpper) {
+            pixelY = Math.max(minY, Math.min(this.centerY - bounds.hub - 2, pixelY));
+        } else {
+            pixelY = Math.min(maxY, Math.max(this.centerY + bounds.hub + 2, pixelY));
+        }
+        
+        return { x: pixelX, y: pixelY };
     }
 
     drawParticle(particle) {
         const ctx = this.ctx;
         const alpha = particle.life * 0.8;
         
-        // Color based on BOTH position AND engine heat level
-        const progress = particle.x / (1100 * this.scale);
-        const heat = particle.heatLevel || 0.3; // Use particle's stored heat level
+        // Get pixel position from engine coordinates
+        const pos = this.getParticlePixelPosition(particle);
+        
+        // Color based on position (engine coordinates) AND heat level
+        const progress = particle.engineX / 1100;  // Use engine coordinates
+        const heat = particle.heatLevel || 0.3;
         
         let r, g, b;
         
@@ -873,7 +867,7 @@ class EngineFlowAnimator {
         b = Math.max(0, Math.min(255, Math.round(b)));
         
         ctx.beginPath();
-        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.arc(pos.x, pos.y, particle.size, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
         ctx.fill();
         
@@ -881,7 +875,7 @@ class EngineFlowAnimator {
         if (progress > 0.35 || heat > 0.5) {
             const glowSize = particle.size * (1.5 + heat * 0.5);
             ctx.beginPath();
-            ctx.arc(particle.x, particle.y, glowSize, 0, Math.PI * 2);
+            ctx.arc(pos.x, pos.y, glowSize, 0, Math.PI * 2);
             ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.25 * (0.5 + heat)})`;
             ctx.fill();
         }
