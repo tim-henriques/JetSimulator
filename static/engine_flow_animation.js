@@ -309,18 +309,16 @@ class EngineFlowAnimator {
                 ctx.stroke();
         }
         
-        // Flame glow effect - responds to fuel-air ratio and RPM
-        const fuelAirRatio = engineData?.fuel_air_ratio || 0.03;
-        const rpm = engineData?.rpm || 8000;
+        // Flame glow effect - J57-P-1 baseline FAR ~0.015
+        const fuelAirRatio = engineData?.fuel_air_ratio || 0.015;
+        const rpm = engineData?.rpm || 9602;
         const thrust = engineData?.thrust || 0;
         
-        // Combustor intensity based on fuel-air ratio (0.01 = lean, 0.08 = rich)
-        const fuelIntensity = Math.min(1, (fuelAirRatio - 0.01) / 0.06); // 0 at 0.01, 1 at 0.07
-        const rpmIntensity = Math.min(1, rpm / 12000);
+        const fuelIntensity = Math.min(1, (fuelAirRatio - 0.008) / 0.05);
+        const rpmIntensity = Math.min(1, rpm / 9602);
         const combinedIntensity = fuelIntensity * 0.6 + rpmIntensity * 0.4;
         
-        // Always show some flame if engine is running
-        if (rpm > 1500 && fuelAirRatio > 0.01) {
+        if (rpm > 4000 && fuelAirRatio > 0.008) {
             const time = Date.now() / 150;
             const flicker = 0.85 + Math.sin(time) * 0.15;
             const intensity = combinedIntensity * flicker;
@@ -436,12 +434,9 @@ class EngineFlowAnimator {
         }
         
         // Afterburner flame - only shows when afterburner_active is true from backend
-        const afterburnerFuel = engineData?.afterburner_fuel || 1.0;
+        const afterburnerFuel = engineData?.afterburner_fuel || 0.0;
         const afterburnerActive = engineData?.afterburner_active || false;
-        
-        // Only show afterburner when it's actually active (from preset/backend)
-        // The slider controls intensity when active, but doesn't turn it on by itself
-        const abIntensity = Math.min(1, (afterburnerFuel - 0.5) / 4.0); // 0 at 0.5, 1 at 4.5
+        const abIntensity = Math.min(1, (afterburnerFuel - 0.5) / 3.0);
         
         if (afterburnerActive && abIntensity > 0.1) {
             const time = Date.now() / 80;
@@ -564,22 +559,19 @@ class EngineFlowAnimator {
         ctx.stroke();
         
         // Exhaust plume - responds to RPM, fuel-air ratio, and afterburner fuel
-        const rpm = engineData?.rpm || 8000;
-        const fuelAirRatio = engineData?.fuel_air_ratio || 0.03;
-        const afterburnerFuel = engineData?.afterburner_fuel || 1.0;
+        const rpm = engineData?.rpm || 9602;
+        const fuelAirRatio = engineData?.fuel_air_ratio || 0.015;
+        const afterburnerFuel = engineData?.afterburner_fuel || 0.0;
         const thrust = engineData?.thrust || 0;
         
-        // Calculate plume intensity from engine parameters
-        const rpmIntensity = Math.min(1, rpm / 12000);
-        const fuelIntensity = Math.min(1, (fuelAirRatio - 0.01) / 0.06);
-        const abIntensity = Math.min(1, (afterburnerFuel - 0.5) / 4.0);
-        const thrustIntensity = Math.min(1, thrust / 60000);
+        const rpmIntensity = Math.min(1, rpm / 9602);
+        const fuelIntensity = Math.min(1, (fuelAirRatio - 0.008) / 0.05);
+        const abIntensity = Math.min(1, (afterburnerFuel - 0.5) / 3.0);
+        const thrustIntensity = Math.min(1, thrust / 80000);
         
-        // Combined intensity
         const plumeIntensity = rpmIntensity * 0.3 + fuelIntensity * 0.3 + thrustIntensity * 0.4;
         
-        // Show exhaust if engine is running
-        if (rpm > 1500 && plumeIntensity > 0.1) {
+        if (rpm > 4000 && plumeIntensity > 0.1) {
             const afterburnerOn = engineData?.afterburner_active || false;
             const plumeLength = (80 + plumeIntensity * 60 + abIntensity * 40) * scale;
             
@@ -736,20 +728,19 @@ class EngineFlowAnimator {
         const channelPosition = Math.random(); // 0 = near hub, 1 = near outer wall
         
         // Calculate velocity factor based on CURRENT engine state when particle spawns
-        const rpm = engineData?.rpm || 8000;
-        const airFlow = engineData?.air_mass_flow || 30;
-        const fuelAirRatio = engineData?.fuel_air_ratio || 0.03;
-        const afterburnerFuel = engineData?.afterburner_fuel || 1.0;
+        const rpm = engineData?.rpm || 9602;
+        const airFlow = engineData?.air_mass_flow || 74;
+        const fuelAirRatio = engineData?.fuel_air_ratio || 0.015;
+        const afterburnerFuel = engineData?.afterburner_fuel || 0.0;
         
-        // Combine RPM and air flow for velocity - dramatic difference between idle and combat
-        const rpmFactor = 0.2 + (rpm / 5000) * 1.0;
-        const airFactor = 0.5 + (airFlow / 100) * 0.8;
+        // J57-P-1: 163 lb/s (~74 kg/s) at rated speed
+        const rpmFactor = 0.2 + (rpm / 9602) * 1.0;
+        const airFactor = 0.5 + (airFlow / 74) * 0.8;
         const speedMultiplier = rpmFactor * airFactor;
         
-        // Store heat level for color
-        const fuelHeat = (fuelAirRatio - 0.01) / 0.07;
-        const abHeat = (afterburnerFuel - 0.5) / 5.5;
-        const rpmHeat = rpm / 15000;
+        const fuelHeat = (fuelAirRatio - 0.008) / 0.05;
+        const abHeat = (afterburnerFuel - 0.5) / 3.0;
+        const rpmHeat = rpm / 9602;
         const heatLevel = Math.min(1, fuelHeat * 0.4 + abHeat * 0.3 + rpmHeat * 0.3);
         
         // Store position in ENGINE COORDINATES (not pixels) - immune to scale changes
@@ -897,9 +888,8 @@ class EngineFlowAnimator {
         this.drawEngine(latestData);
         
         // Spawn particles - spawn many per frame for dense flow
-        const rpm = latestData?.rpm || 8000;
-        // Higher spawn rate at higher RPM to compensate for faster movement
-        const spawnRate = Math.max(10, Math.floor(rpm / 400)); // Even more particles at higher RPM
+        const rpm = latestData?.rpm || 9602;
+        const spawnRate = Math.max(8, Math.floor(rpm / 500));
         
         for (let i = 0; i < spawnRate; i++) {
             this.spawnParticle(latestData);

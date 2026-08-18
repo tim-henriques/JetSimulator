@@ -12,6 +12,20 @@ Author: JetSim
 import numpy as np
 from typing import Tuple, Dict
 
+from engine_reference import (
+    AFTERBURNER_EXIT_TEMP_MAX_K,
+    COMBUSTOR_EFFICIENCY,
+    COMBUSTOR_PRESSURE_LOSS,
+    COMPRESSOR_EFFICIENCY,
+    CORRECTED_AIRFLOW_KG_S,
+    DRY_MAX,
+    NOZZLE_AREA_M2,
+    NOZZLE_VELOCITY_COEFF,
+    TURBINE_EFFICIENCY,
+    sfc_g_per_kn_s,
+    sfc_lb_per_lbf_h,
+)
+
 # Gas properties and constants
 GAMMA_AIR = 1.4  # Specific heat ratio for air
 GAMMA_GAS = 1.33  # Specific heat ratio for combustion gases
@@ -154,10 +168,9 @@ def afterburner(inlet_temp: float, inlet_pressure: float, fuel_flow_rate: float,
     # Outlet temperature (can reach very high temperatures ~2000K)
     outlet_temp = inlet_temp + heat_added_per_kg / CP_GAS
     
-    # Limit maximum temperature for material constraints
-    max_afterburner_temp = 2200.0  # K
-    temp_limited = outlet_temp > max_afterburner_temp
-    outlet_temp = min(outlet_temp, max_afterburner_temp)
+    # Limit to J57/J79 class afterburner exhaust (~2550°F / 1400°C)
+    temp_limited = outlet_temp > AFTERBURNER_EXIT_TEMP_MAX_K
+    outlet_temp = min(outlet_temp, AFTERBURNER_EXIT_TEMP_MAX_K)
     
     # No work done in afterburner
     specific_work = 0.0
@@ -344,40 +357,97 @@ def nozzle(inlet_temp: float, inlet_pressure: float, exit_pressure: float,
     return outlet_temp, outlet_pressure, specific_work
 
 
-def calculate_exhaust_velocity(temp: float, pressure: float, ambient_pressure: float) -> float:
+def calculate_exhaust_velocity(temp: float, pressure: float, ambient_pressure: float,
+                              ambient_temp: float = SEA_LEVEL_TEMP,
+                              efficiency: float = NOZZLE_VELOCITY_COEFF) -> float:
     """
-    Calculate exhaust velocity from nozzle conditions.
+    Calculate exhaust velocity from nozzle inlet conditions.
+
+    Uses isentropic expansion to ambient pressure with the effective velocity
+    coefficient from NACA RM SE54D30 (reference 1, η = 0.975).
+    """
+    if pressure <= ambient_pressure or temp <= ambient_temp:
+        return 0.0
+
+    pressure_ratio = ambient_pressure / pressure
+    velocity = np.sqrt(
+        2 * CP_GAS * temp * (1 - pressure_ratio ** ((GAMMA_GAS - 1) / GAMMA_GAS))
+    )
+    velocity *= efficiency
+
+    return max(0.0, velocity)
+
+
+def calculate_turbine_pr_from_balance(compressor_work: float, T3: float, 
+                                       mass_flow_air: float, mass_flow_gas: float,
+                                       turbine_eff: float = 0.88,
+                                       mechanical_eff: float = 0.99) -> Tuple[float, float]:
+    """
+    Calculate turbine pressure ratio needed to power the compressor.
+    
+    In a real turbojet, the turbine extracts exactly enough work to drive
+    the compressor (plus mechanical losses). This function calculates the
+    required turbine pressure ratio to achieve shaft power balance.
     
     Parameters:
     -----------
-    temp : float
-        Exhaust temperature (K)
-    pressure : float
-        Exhaust pressure (Pa)
-    ambient_pressure : float
-        Ambient pressure (Pa)
+    compressor_work : float
+        Compressor specific work (J/kg of air), should be positive
+    T3 : float
+        Turbine inlet temperature (combustor exit) (K)
+    mass_flow_air : float
+        Air mass flow rate (kg/s)
+    mass_flow_gas : float
+        Total gas mass flow rate through turbine (kg/s)
+    turbine_eff : float
+        Turbine isentropic efficiency (0-1)
+    mechanical_eff : float
+        Mechanical efficiency of shaft (0-1), default 0.99
     
     Returns:
     --------
-    float
-        Exhaust velocity (m/s)
+    Tuple[float, float]
+        (turbine_pressure_ratio, turbine_exit_temperature)
     """
-    # For simplicity, use the ideal exhaust velocity formula
-    # This assumes perfect expansion from nozzle inlet to ambient pressure
-    velocity = np.sqrt(2 * CP_GAS * temp * (1 - (ambient_pressure / pressure) ** ((GAMMA_GAS - 1) / GAMMA_GAS)))
+    # Turbine must provide compressor work accounting for mass flow difference and mechanical losses
+    # W_turb * m_gas * eta_mech = W_comp * m_air
+    required_turbine_work = (compressor_work * mass_flow_air) / (mass_flow_gas * mechanical_eff)
     
-    # Ensure non-negative velocity
-    velocity = max(0, velocity)
+    # Calculate required actual temperature drop across turbine
+    # W_turb = Cp_gas * (T3 - T4)
+    delta_T_actual = required_turbine_work / CP_GAS
+    T4 = T3 - delta_T_actual
     
-    return velocity
+    # For a turbine with isentropic efficiency:
+    # T4 = T3 - eta_turb * (T3 - T4_ideal)
+    # Solving for T4_ideal:
+    # T4_ideal = T3 - delta_T_actual / eta_turb
+    T4_ideal = T3 - delta_T_actual / turbine_eff
+    
+    # Calculate pressure ratio from isentropic relation
+    # T4_ideal / T3 = (P4/P3)^((gamma-1)/gamma)
+    temp_ratio_ideal = T4_ideal / T3
+    
+    # Ensure temp_ratio is valid (T4_ideal must be positive and less than T3)
+    if temp_ratio_ideal <= 0 or temp_ratio_ideal >= 1:
+        # Fallback: turbine can't extract enough work, use minimum viable PR
+        temp_ratio_ideal = 0.5  # Corresponds to PR ~0.18
+        T4 = T3 * 0.7  # Approximate
+    
+    pr_turbine = temp_ratio_ideal ** (GAMMA_GAS / (GAMMA_GAS - 1))
+    
+    # Clamp to physically reasonable values
+    pr_turbine = max(0.1, min(pr_turbine, 0.8))
+    
+    return pr_turbine, T4
 
 
-def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
-                   fuel_flow: float = 1.5, air_flow: float = 50.0,
+def simulate_engine(compressor_pr: float = None, turbine_pr: float = None,
+                   fuel_flow: float = None, air_flow: float = None,
                    altitude: float = 0.0, mach: float = 0.0, afterburner_mode: bool = False,
-                   afterburner_fuel: float = 2.0,
-                   compressor_eff: float = 0.85, combustor_eff: float = 0.98,
-                   turbine_eff: float = 0.88, nozzle_eff: float = 0.96) -> Dict[str, float]:
+                   afterburner_fuel: float = None,
+                   compressor_eff: float = None, combustor_eff: float = None,
+                   turbine_eff: float = None, nozzle_eff: float = None) -> Dict[str, float]:
     """
     Simulate a complete Brayton cycle jet engine with altitude, Mach, and afterburner effects.
     
@@ -422,6 +492,24 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
         - ram_effects: Ram pressure recovery factor
         - afterburner_active: Whether afterburner is operating
     """
+    # J57-P-1 baseline defaults (NASA NTRS 20090025895)
+    if compressor_pr is None:
+        compressor_pr = DRY_MAX["compressor_pr"]
+    if air_flow is None:
+        air_flow = CORRECTED_AIRFLOW_KG_S
+    if fuel_flow is None:
+        fuel_flow = air_flow * DRY_MAX["fuel_air_ratio"]
+    if afterburner_fuel is None:
+        afterburner_fuel = 0.0
+    if compressor_eff is None:
+        compressor_eff = COMPRESSOR_EFFICIENCY
+    if combustor_eff is None:
+        combustor_eff = COMBUSTOR_EFFICIENCY
+    if turbine_eff is None:
+        turbine_eff = TURBINE_EFFICIENCY
+    if nozzle_eff is None:
+        nozzle_eff = NOZZLE_VELOCITY_COEFF
+
     # Step 1: Get atmospheric conditions at altitude
     ambient_temp, ambient_pressure, ambient_density = get_atmospheric_conditions(altitude)
     
@@ -438,9 +526,26 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
     T2, P2, W_comp = compressor(inlet_temp, inlet_pressure, compressor_pr, compressor_eff)
     
     # Stage 2: Combustor
-    T3, P3, W_comb = combustor(T2, P2, fuel_flow, corrected_air_flow, combustor_eff)
+    T3, P3, W_comb = combustor(
+        T2, P2, fuel_flow, corrected_air_flow, combustor_eff, COMBUSTOR_PRESSURE_LOSS
+    )
     
     # Stage 3: Turbine
+    # Calculate turbine PR from shaft power balance (turbine powers compressor)
+    mass_flow_gas = corrected_air_flow + fuel_flow
+    
+    if turbine_pr is None:
+        # Calculate the required turbine PR to balance compressor work
+        # W_comp is negative (work input), so we use its absolute value
+        calculated_turbine_pr, _ = calculate_turbine_pr_from_balance(
+            compressor_work=abs(W_comp),
+            T3=T3,
+            mass_flow_air=corrected_air_flow,
+            mass_flow_gas=mass_flow_gas,
+            turbine_eff=turbine_eff
+        )
+        turbine_pr = calculated_turbine_pr
+    
     T4, P4, W_turb = turbine(T3, P3, turbine_pr, turbine_eff)
     
     # Stage 4: Afterburner (if enabled)
@@ -468,7 +573,9 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
     
     # Calculate exhaust velocity using NOZZLE INLET conditions (before expansion)
     # The velocity formula accounts for the expansion through the nozzle
-    exhaust_velocity = calculate_exhaust_velocity(T_nozzle_inlet, P_nozzle_inlet, ambient_pressure)
+    exhaust_velocity = calculate_exhaust_velocity(
+        T_nozzle_inlet, P_nozzle_inlet, ambient_pressure, ambient_temp, nozzle_eff
+    )
     
     # Calculate inlet velocity from flight conditions
     inlet_velocity = mach * np.sqrt(GAMMA_AIR * R_AIR * ambient_temp)
@@ -489,22 +596,63 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
     # Total thrust
     thrust = max(0, momentum_thrust + pressure_thrust)
     
-    # Calculate net specific work
+    # Calculate net specific work (per kg of air)
     net_specific_work = W_comp + W_turb  # W_comb, W_ab, and W_nozzle are zero
     
-    # Calculate thermal efficiency
-    LHV_FUEL = 43.1e6  # J/kg
-    heat_input = total_fuel_flow * LHV_FUEL
+    # =========================================================================
+    # THERMAL EFFICIENCY CALCULATION FOR JET ENGINES
+    # =========================================================================
+    # For jet engines, thermal efficiency is defined differently than for 
+    # power-producing cycles. The useful output is the increase in kinetic 
+    # energy of the exhaust, not shaft work.
+    #
+    # Method: Use the ideal Brayton cycle efficiency as the thermodynamic
+    # efficiency, then account for component losses to get actual efficiency.
+    # =========================================================================
     
-    # Kinetic energy increase of air
+    # Ideal Brayton cycle efficiency (thermodynamic limit)
+    # η_ideal = 1 - (1 / r^((γ-1)/γ)) = 1 - T1/T2_ideal
+    ideal_brayton_efficiency = (1 - (1 / compressor_pr ** ((GAMMA_AIR - 1) / GAMMA_AIR))) * 100
+    
+    # Heat added in combustor (per kg of gas)
+    q_in = CP_GAS * (T3 - T2)  # J/kg
+    
+    # For a jet engine, thermal efficiency can be calculated as:
+    # η_th = (kinetic energy increase) / (heat added)
+    # This represents how efficiently the heat addition is converted to 
+    # useful kinetic energy for propulsion.
+    
+    LHV_FUEL = 43.1e6  # J/kg (Lower heating value of jet fuel)
+    heat_input_fuel = total_fuel_flow * LHV_FUEL  # Total heat from fuel (W)
+    
+    # Kinetic energy change (useful propulsive energy)
     kinetic_energy_out = 0.5 * total_mass_flow * exhaust_velocity**2
     kinetic_energy_in = 0.5 * corrected_air_flow * inlet_velocity**2
-    work_output = kinetic_energy_out - kinetic_energy_in
+    delta_ke = kinetic_energy_out - kinetic_energy_in
     
-    thermal_efficiency = (work_output / heat_input) * 100 if heat_input > 0 else 0
+    # Thermal efficiency: ratio of kinetic energy increase to heat added
+    # This gives values in the 30-50% range for typical jet engines
+    thermal_efficiency = (delta_ke / heat_input_fuel) * 100 if heat_input_fuel > 0 else 0
+    
+    # Propulsive efficiency: how efficiently KE is converted to thrust power
+    # η_p = 2 / (1 + V_exit/V_inlet) for ideal case
+    # For static conditions, this simplifies to thrust*V_exit relation
+    if inlet_velocity > 0:
+        propulsive_efficiency = (2 * inlet_velocity / (inlet_velocity + exhaust_velocity)) * 100
+    else:
+        # Static case: use ratio of thrust power to jet power
+        # Thrust power = F * V_aircraft (zero for static)
+        # For static, we report the core thermal efficiency
+        propulsive_efficiency = thermal_efficiency
+    
+    # Overall efficiency = thermal * propulsive / 100
+    overall_efficiency = (thermal_efficiency * propulsive_efficiency / 100) if inlet_velocity > 0 else thermal_efficiency
     
     # Specific fuel consumption (including afterburner fuel)
     sfc = total_fuel_flow / thrust if thrust > 0 else float('inf')
+
+    core_fuel_air_ratio = fuel_flow / corrected_air_flow if corrected_air_flow > 0 else 0.0
+    total_fuel_air_ratio = total_fuel_flow / corrected_air_flow if corrected_air_flow > 0 else 0.0
     
     # Altitude effects on performance
     thrust_lapse = thrust / (SEA_LEVEL_DENSITY / ambient_density)**0.7  # Approximate thrust lapse
@@ -512,6 +660,15 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
     return {
         'thrust': thrust,
         'efficiency': thermal_efficiency,
+        'sfc_lb_per_lbf_h': sfc_lb_per_lbf_h(sfc) if thrust > 0 else float('inf'),
+        'sfc_g_per_kn_s': sfc_g_per_kn_s(sfc) if thrust > 0 else float('inf'),
+        'core_fuel_air_ratio': core_fuel_air_ratio,
+        'total_fuel_air_ratio': total_fuel_air_ratio,
+        'egt_k': T4,
+        'egt_c': T4 - 273.15,
+        'ideal_efficiency': ideal_brayton_efficiency,
+        'propulsive_efficiency': propulsive_efficiency,
+        'overall_efficiency': overall_efficiency,
         'exhaust_temp': T5,
         'exhaust_velocity': exhaust_velocity,
         'net_work': net_specific_work,
@@ -522,7 +679,8 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
         'compressor_exit_pressure': P2,
         'combustor_exit_pressure': P3,
         'turbine_exit_pressure': P4,
-        # New atmospheric and flight condition data
+        'turbine_pressure_ratio': turbine_pr,
+        # Atmospheric and flight condition data
         'altitude': altitude,
         'mach_number': mach,
         'ambient_temp': ambient_temp,
@@ -536,7 +694,11 @@ def simulate_engine(compressor_pr: float = 12.0, turbine_pr: float = 0.25,
         'afterburner_temp_limited': afterburner_temp_limited,
         'total_fuel_flow': total_fuel_flow,
         'inlet_velocity': inlet_velocity,
-        'thrust_lapse': thrust_lapse
+        'thrust_lapse': thrust_lapse,
+        'heat_input': q_in,
+        'compressor_pressure_ratio': compressor_pr,
+        'nozzle_area_m2': NOZZLE_AREA_M2,
+        'nozzle_diameter': 2 * np.sqrt(NOZZLE_AREA_M2 / np.pi),
     }
 
 

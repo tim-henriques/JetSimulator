@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Turbojet Engine Simulator (Based on J57/J79)</title>
+    <title>J57-P-1 Turbojet Simulator (NASA NTRS 20090025895)</title>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -83,9 +83,8 @@
         }
         
         .engine-diagram {
-            flex: 1;
-            width: 100%;
-            height: auto;
+            width: calc(100% - 20px);
+            height: 250px;
             background: rgba(0, 0, 0, 0.2);
             border-radius: 10px;
             margin: 10px;
@@ -606,6 +605,118 @@
             animation: glow 1s infinite;
         }
         
+        /* CFD Visualization Styles */
+        .view-toggle {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 100;
+            display: flex;
+            gap: 5px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+        }
+        
+        .view-toggle button {
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            color: #b0b0b0;
+            padding: 6px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s ease;
+        }
+        
+        .view-toggle button:hover {
+            background: rgba(0, 212, 255, 0.2);
+            color: #fff;
+        }
+        
+        .view-toggle button.active {
+            background: rgba(0, 212, 255, 0.4);
+            border-color: #00d4ff;
+            color: #00d4ff;
+        }
+        
+        #cfdCanvas {
+            display: none;
+        }
+        
+        #engineCanvas {
+            position: relative;
+            z-index: 5;
+        }
+        
+        #engineCanvas.hidden {
+            display: none;
+        }
+        
+        #cfdCanvas.active {
+            display: block;
+            position: relative;
+        }
+        
+        .cfd-legend {
+            position: absolute;
+            bottom: 60px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 0.75rem;
+            display: none;
+        }
+        
+        .cfd-legend.active {
+            display: block;
+        }
+        
+        .cfd-legend-title {
+            color: #00d4ff;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .cfd-colorbar {
+            width: 150px;
+            height: 15px;
+            background: linear-gradient(to right, #0000ff, #00ffff, #00ff00, #ffff00, #ff0000);
+            border-radius: 3px;
+            margin-bottom: 5px;
+        }
+        
+        .cfd-colorbar-labels {
+            display: flex;
+            justify-content: space-between;
+            color: #aaa;
+            font-size: 0.7rem;
+        }
+        
+        .cfd-info {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            color: #aaa;
+        }
+        
+        .cfd-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00d4ff;
+            font-size: 1rem;
+            display: none;
+        }
+        
+        .cfd-loading.active {
+            display: block;
+        }
+        
         @media (max-width: 1200px) {
             .main-container {
                 grid-template-columns: 1fr;
@@ -649,7 +760,43 @@
                     <div class="section-header">
                         <h3>🛩️ Turbojet Engine Cross-Section</h3>
                     </div>
+                    
+                    <!-- View Toggle -->
+                    <div class="view-toggle">
+                        <button id="btn-particle-view" class="active" onclick="switchView('particle')">
+                            <i class="fas fa-wind"></i> Particle Flow
+                        </button>
+                        <button id="btn-cfd-view" onclick="switchView('cfd')">
+                            <i class="fas fa-fire"></i> CFD Analysis
+                        </button>
+                    </div>
+                    
+                    <!-- CFD Loading Indicator -->
+                    <div class="cfd-loading" id="cfd-loading">
+                        <i class="fas fa-spinner fa-spin"></i> Computing CFD...
+                    </div>
+                    
+                    <!-- Particle Flow Canvas (default) -->
                     <canvas id="engineCanvas" class="engine-diagram"></canvas>
+                    
+                    <!-- CFD Visualization Canvas -->
+                    <canvas id="cfdCanvas" class="engine-diagram"></canvas>
+                    
+                    <!-- CFD Legend -->
+                    <div class="cfd-legend" id="cfd-legend">
+                        <div class="cfd-legend-title">Mach Number</div>
+                        <div class="cfd-colorbar"></div>
+                        <div class="cfd-colorbar-labels">
+                            <span>0</span>
+                            <span>1</span>
+                            <span>2</span>
+                            <span>3+</span>
+                        </div>
+                        <div class="cfd-info">
+                            <div id="cfd-max-mach">Max Mach: --</div>
+                            <div id="cfd-max-temp">Max Temp: --</div>
+                        </div>
+                    </div>
                     <svg id="engineSvg" viewBox="0 0 1000 300" class="engine-diagram" style="display:none;">
                         <!-- Intake -->
                         <g id="intake">
@@ -826,7 +973,7 @@
         <div class="controls-panel">
             <div class="panel-header">
                 <h1><i class="fas fa-rocket"></i> Turbojet Engine Controls</h1>
-                <p>Based on J57/J79 • Brayton Cycle Simulation • Ground Level (0m)</p>
+                <p>J57-P-1 baseline • NACA RM SE54D30 • Sea Level Static</p>
             </div>
             
             <!-- Engine Controls - Single Panel -->
@@ -844,11 +991,11 @@
                 <div class="section-title"><i class="fas fa-tachometer-alt"></i> Engine RPM</div>
                 <div class="control-group">
                     <div class="slider-container">
-                        <input type="range" id="rpm" min="1000" max="15000" value="8000" step="100" oninput="updateValueDisplays(); updateEngine()">
+                        <input type="range" id="rpm" min="4000" max="9602" value="9602" step="50" oninput="updateValueDisplays(); updateEngine()">
                         <div class="value-display">
-                            <span>1,000</span>
-                            <span class="current-value" id="rpm-value">8,000 RPM</span>
-                            <span>15,000</span>
+                            <span>4,000</span>
+                            <span class="current-value" id="rpm-value">9,602 RPM</span>
+                            <span>9,602</span>
                         </div>
                     </div>
                 </div>
@@ -858,11 +1005,11 @@
                 <div class="section-title"><i class="fas fa-gas-pump"></i> Fuel-Air Ratio</div>
                 <div class="control-group">
                     <div class="slider-container">
-                        <input type="range" id="fuel-air-ratio" min="0.01" max="0.08" value="0.03" step="0.001" oninput="updateValueDisplays(); updateEngine()">
+                        <input type="range" id="fuel-air-ratio" min="0.008" max="0.065" value="0.014" step="0.001" oninput="updateValueDisplays(); updateEngine()">
                         <div class="value-display">
-                            <span>0.01</span>
-                            <span class="current-value" id="fuel-air-value">0.030</span>
-                            <span>0.08</span>
+                            <span>0.008</span>
+                            <span class="current-value" id="fuel-air-value">0.014</span>
+                            <span>0.065</span>
                         </div>
                     </div>
                 </div>
@@ -872,11 +1019,11 @@
                 <div class="section-title"><i class="fas fa-wind"></i> Air Flow Rate</div>
                 <div class="control-group">
                     <div class="slider-container">
-                        <input type="range" id="air-flow" min="10" max="200" value="50" step="5" oninput="updateValueDisplays(); updateEngine()">
+                        <input type="range" id="air-flow" min="20" max="100" value="74" step="1" oninput="updateValueDisplays(); updateEngine()">
                         <div class="value-display">
-                            <span>10 kg/s</span>
-                            <span class="current-value" id="air-flow-value">50 kg/s</span>
-                            <span>200 kg/s</span>
+                            <span>20 kg/s</span>
+                            <span class="current-value" id="air-flow-value">74 kg/s</span>
+                            <span>100 kg/s</span>
                         </div>
                     </div>
                 </div>
@@ -894,23 +1041,23 @@
                 <div class="control-group">
                     <label>Afterburner Fuel Flow</label>
                     <div class="slider-container">
-                        <input type="range" id="afterburner-fuel" min="0.5" max="6.0" value="2.0" step="0.1" oninput="updateValueDisplays(); updateEngine()">
+                        <input type="range" id="afterburner-fuel" min="0.5" max="3.5" value="2.5" step="0.1" oninput="updateValueDisplays(); updateEngine()">
                         <div class="value-display">
                             <span>0.5 kg/s</span>
-                            <span class="current-value" id="afterburner-fuel-value">2.0 kg/s</span>
-                            <span>6.0 kg/s</span>
+                            <span class="current-value" id="afterburner-fuel-value">2.5 kg/s</span>
+                            <span>3.5 kg/s</span>
                         </div>
                     </div>
                 </div>
             </div>
             
             <!-- Hidden inputs for calculated values -->
-            <input type="hidden" id="compressor-pr" value="12">
-            <input type="hidden" id="fuel-flow" value="1.5">
+            <input type="hidden" id="compressor-pr" value="9">
+            <input type="hidden" id="fuel-flow" value="1.04">
             <input type="hidden" id="compressor-eff" value="0.85">
-            <input type="hidden" id="turbine-eff" value="0.88">
-            <input type="hidden" id="nozzle-eff" value="0.95">
-            <input type="hidden" id="combustor-eff" value="0.98">
+            <input type="hidden" id="turbine-eff" value="0.85">
+            <input type="hidden" id="nozzle-eff" value="0.975">
+            <input type="hidden" id="combustor-eff" value="0.994">
             
             <!-- Performance Metrics Section -->
             <div class="metrics-container">
@@ -929,8 +1076,12 @@
                         <span class="metric-value" id="metric-temp">--°C</span>
                     </div>
                     <div class="metric-card">
+                        <span class="metric-label">EGT (Turbine)</span>
+                        <span class="metric-value" id="metric-egt">--°C</span>
+                    </div>
+                    <div class="metric-card">
                         <span class="metric-label">SFC</span>
-                        <span class="metric-value" id="metric-sfc">-- g/kN·s</span>
+                        <span class="metric-value" id="metric-sfc">-- lb/(lbf·h)</span>
                     </div>
                 </div>
                 
@@ -947,6 +1098,10 @@
         let engineRunning = false;
         let afterburnerActive = false;
         let currentData = {};
+        let currentView = 'particle';  // 'particle' or 'cfd'
+        let cfdData = null;
+        let cfdUpdatePending = false;
+        let cfdUpdateQueued = false;
         
         // Chart instances
         let thrustChart, tempChart, efficiencyChart, componentChart;
@@ -957,16 +1112,323 @@
             time: []
         };
         
+        // ==========================================
+        // CFD VISUALIZATION FUNCTIONS
+        // ==========================================
+        
+        function switchView(view) {
+            console.log('🔄 switchView called with:', view);
+            currentView = view;
+            
+            // Update button states
+            document.getElementById('btn-particle-view').classList.toggle('active', view === 'particle');
+            document.getElementById('btn-cfd-view').classList.toggle('active', view === 'cfd');
+            
+            // Toggle canvas visibility
+            const engineCanvas = document.getElementById('engineCanvas');
+            const cfdCanvas = document.getElementById('cfdCanvas');
+            const cfdLegend = document.getElementById('cfd-legend');
+            const flowLegend = document.querySelector('.flow-legend');
+            
+            if (view === 'particle') {
+                console.log('📺 Switching to Particle view');
+                // Remove CSS classes and set display styles
+                engineCanvas.classList.remove('hidden');
+                cfdCanvas.classList.remove('active');
+                engineCanvas.style.display = 'block';
+                cfdCanvas.style.display = 'none';
+                cfdLegend.style.display = 'none';
+                if (flowLegend) flowLegend.style.display = 'flex';
+            } else {
+                console.log('📊 Switching to CFD view');
+                // Add CSS classes and set display styles
+                engineCanvas.classList.add('hidden');
+                cfdCanvas.classList.add('active');
+                engineCanvas.style.display = 'none';
+                cfdCanvas.style.display = 'block';
+                cfdLegend.style.display = 'block';
+                if (flowLegend) flowLegend.style.display = 'none';
+                
+                // Trigger CFD update if we have engine data (with delay for canvas to render)
+                if (currentData && currentData.thrust) {
+                    setTimeout(() => updateCFD(), 100);
+                }
+            }
+        }
+        
+        async function updateCFD() {
+            if (currentView !== 'cfd') return;
+            
+            // If already updating, queue another update for when current finishes
+            if (cfdUpdatePending) {
+                cfdUpdateQueued = true;
+                return;
+            }
+            
+            cfdUpdatePending = true;
+            cfdUpdateQueued = false;
+            const loadingEl = document.getElementById('cfd-loading');
+            loadingEl.classList.add('active');
+            
+            try {
+                const response = await fetch('/api/cfd', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(currentData)
+                });
+                
+                if (response.ok) {
+                    cfdData = await response.json();
+                    console.log('🔬 CFD Debug:', JSON.stringify(cfdData._debug, null, 2));
+                    renderCFD();
+                    
+                    // Update legend info
+                    const maxMach = Math.max(...cfdData.mach.flat());
+                    const maxTemp = Math.max(...cfdData.temperature.flat());
+                    document.getElementById('cfd-max-mach').textContent = `Max Mach: ${maxMach.toFixed(2)}`;
+                    document.getElementById('cfd-max-temp').textContent = `Max Temp: ${Math.round(maxTemp - 273)}°C`;
+                }
+            } catch (error) {
+                console.error('CFD Error:', error);
+            } finally {
+                cfdUpdatePending = false;
+                loadingEl.classList.remove('active');
+                
+                // If another update was requested while we were busy, run it now
+                if (cfdUpdateQueued) {
+                    cfdUpdateQueued = false;
+                    updateCFD();
+                }
+            }
+        }
+        
+        function renderCFD() {
+            if (!cfdData) return;
+            
+            const canvas = document.getElementById('cfdCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas size
+            const rect = canvas.parentElement.getBoundingClientRect();
+            console.log('🎨 Canvas parent rect:', rect.width, 'x', rect.height);
+            canvas.width = Math.max(rect.width - 20, 100);
+            canvas.height = Math.max(rect.height - 100, 100);
+            console.log('🎨 Canvas size:', canvas.width, 'x', canvas.height);
+            
+            const nx = cfdData.nx;
+            const ny = cfdData.ny;
+            const cellWidth = canvas.width / nx;
+            const cellHeight = canvas.height / ny;
+            
+            // Clear canvas with dark background
+            ctx.fillStyle = '#020208';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            console.log('🎨 Rendering CFD, cells:', nx * ny);
+            
+            // Find max Mach for normalization
+            const maxMach = Math.max(...cfdData.mach.flat());
+            
+            // Draw the flow field
+            for (let j = 0; j < ny; j++) {
+                for (let i = 0; i < nx; i++) {
+                    const mach = cfdData.mach[j][i];
+                    const temp = cfdData.temperature[j][i];
+                    const color = jetPlumeColor(mach, maxMach, temp, cfdData.exit_temp || 1000);
+                    
+                    ctx.fillStyle = color;
+                    ctx.fillRect(
+                        i * cellWidth,
+                        j * cellHeight,
+                        cellWidth + 1,
+                        cellHeight + 1
+                    );
+                }
+            }
+            
+            // Draw nozzle (converging-diverging shape)
+            const nozzleX = canvas.width * 0.02;
+            const nozzleWidth = canvas.width * 0.08;
+            const centerY = canvas.height / 2;
+            const exitRadius = canvas.height * 0.18;
+            const inletRadius = canvas.height * 0.25;
+            const throatRadius = canvas.height * 0.12;
+            
+            // Nozzle body (dark metal)
+            ctx.fillStyle = '#1a2030';
+            ctx.strokeStyle = '#4080c0';
+            ctx.lineWidth = 2;
+            
+            // Top nozzle wall
+            ctx.beginPath();
+            ctx.moveTo(0, centerY - inletRadius);
+            ctx.quadraticCurveTo(nozzleWidth * 0.5, centerY - throatRadius, nozzleWidth, centerY - exitRadius);
+            ctx.lineTo(nozzleWidth, centerY - exitRadius - 8);
+            ctx.lineTo(0, centerY - inletRadius - 8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            
+            // Bottom nozzle wall
+            ctx.beginPath();
+            ctx.moveTo(0, centerY + inletRadius);
+            ctx.quadraticCurveTo(nozzleWidth * 0.5, centerY + throatRadius, nozzleWidth, centerY + exitRadius);
+            ctx.lineTo(nozzleWidth, centerY + exitRadius + 8);
+            ctx.lineTo(0, centerY + inletRadius + 8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            
+            // Nozzle exit lip highlight
+            ctx.strokeStyle = '#60a0e0';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(nozzleWidth, centerY - exitRadius);
+            ctx.lineTo(nozzleWidth, centerY + exitRadius);
+            ctx.stroke();
+            
+            // Draw centerline (dashed)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([10, 5]);
+            ctx.beginPath();
+            ctx.moveTo(nozzleWidth + 10, centerY);
+            ctx.lineTo(canvas.width - 10, centerY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Draw potential core boundary (if data available)
+            if (cfdData.potential_core_length && cfdData.nozzle_diameter) {
+                const coreEndX = nozzleWidth + (cfdData.potential_core_length / cfdData.Lx) * (canvas.width - nozzleWidth);
+                ctx.strokeStyle = 'rgba(0, 200, 255, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 3]);
+                ctx.beginPath();
+                ctx.moveTo(coreEndX, centerY - exitRadius * 1.2);
+                ctx.lineTo(coreEndX, centerY + exitRadius * 1.2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                
+                ctx.fillStyle = 'rgba(0, 200, 255, 0.6)';
+                ctx.font = '10px Arial';
+                ctx.fillText('Core end', coreEndX - 20, centerY - exitRadius * 1.3);
+            }
+            
+            // Labels
+            ctx.fillStyle = '#00d4ff';
+            ctx.font = 'bold 13px Arial';
+            ctx.fillText('NOZZLE', 5, 20);
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 14px Arial';
+            ctx.fillText('JET EXHAUST PLUME', canvas.width / 2 - 70, 20);
+            
+            // Status info
+            const isSuperSonic = cfdData.is_supersonic || maxMach > 1.0;
+            const exitMach = cfdData.exit_mach || maxMach;
+            
+            ctx.font = '11px Arial';
+            if (isSuperSonic) {
+                ctx.fillStyle = '#ff6600';
+                ctx.fillText(`⚡ SUPERSONIC (M=${exitMach.toFixed(2)})`, canvas.width - 180, 20);
+                
+                if (cfdData.n_shock_cells > 0) {
+                    ctx.fillStyle = '#ffaa00';
+                    ctx.fillText(`Shock cells: ${cfdData.n_shock_cells}`, canvas.width - 180, 35);
+                }
+            } else {
+                ctx.fillStyle = '#00cc66';
+                ctx.fillText(`Subsonic (M=${exitMach.toFixed(2)})`, canvas.width - 150, 20);
+            }
+            
+            // Colorbar label
+            ctx.fillStyle = '#aaaaaa';
+            ctx.font = '10px Arial';
+            ctx.fillText('Blue=slow  →  Red=fast', canvas.width - 130, canvas.height - 10);
+            
+            // Flow direction indicator
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.beginPath();
+            ctx.moveTo(canvas.width - 30, centerY);
+            ctx.lineTo(canvas.width - 45, centerY - 8);
+            ctx.lineTo(canvas.width - 45, centerY + 8);
+            ctx.closePath();
+            ctx.fill();
+        }
+        
+        function jetPlumeColor(mach, maxMach, temp, exitTemp) {
+            // Jet plume color scheme
+            // - Dark blue/black for ambient (mach ~0)
+            // - Blue for slow flow
+            // - Cyan/green for moderate
+            // - Yellow/orange for fast
+            // - Red/white for very fast (supersonic)
+            
+            if (mach < 0.02) {
+                // Ambient - very dark
+                return 'rgb(3, 3, 12)';
+            }
+            
+            // Normalize mach to 0-1 range
+            const m = Math.min(mach / Math.max(maxMach, 0.5), 1.0);
+            
+            // Temperature factor for brightness
+            const tFactor = Math.min((temp - 288) / (exitTemp - 288 + 1), 1.0);
+            const brightness = 0.4 + 0.6 * tFactor;
+            
+            let r, g, b;
+            
+            if (m < 0.2) {
+                // Very slow - dark blue
+                const t = m / 0.2;
+                r = Math.round(10 * t);
+                g = Math.round(30 + 50 * t);
+                b = Math.round(80 + 100 * t);
+            } else if (m < 0.4) {
+                // Slow - blue to cyan
+                const t = (m - 0.2) / 0.2;
+                r = Math.round(10 + 20 * t);
+                g = Math.round(80 + 150 * t);
+                b = Math.round(180 + 50 * t);
+            } else if (m < 0.6) {
+                // Medium - cyan to green/yellow
+                const t = (m - 0.4) / 0.2;
+                r = Math.round(30 + 180 * t);
+                g = Math.round(230 + 25 * t);
+                b = Math.round(230 - 200 * t);
+            } else if (m < 0.8) {
+                // Fast - yellow to orange
+                const t = (m - 0.6) / 0.2;
+                r = Math.round(210 + 45 * t);
+                g = Math.round(255 - 80 * t);
+                b = Math.round(30 + 20 * t);
+            } else {
+                // Very fast - orange to red/white
+                const t = (m - 0.8) / 0.2;
+                r = 255;
+                g = Math.round(175 - 100 * t + 80 * t);  // Goes through red then toward pink/white
+                b = Math.round(50 + 150 * t);
+            }
+            
+            // Apply brightness
+            r = Math.min(255, Math.round(r * brightness));
+            g = Math.min(255, Math.round(g * brightness));
+            b = Math.min(255, Math.round(b * brightness));
+            
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+        
+        
         // Initialize everything
         window.addEventListener('load', function() {
             console.log('Page loaded, initializing...');
             initializeViewer();
             initializeCharts();
             
-            // Auto-load idle preset on startup
+            // Auto-load J57-P-1 rated dry preset on startup
             setTimeout(() => {
-                console.log('📥 Loading idle preset...');
-                loadPreset('idle');
+                console.log('📥 Loading takeoff (J57-P-1 rated dry) preset...');
+                loadPreset('takeoff');
             }, 200);
             
             setInterval(updateCharts, 1000); // Update charts every second
@@ -1110,7 +1572,7 @@
         
         // Initialize charts
         function initializeCharts() {
-            // Thrust Chart (0-400 kN range)
+            // Thrust Chart (J57/J79 class: 0-85 kN range)
             thrustChart = new Chart(document.getElementById('thrustChart'), {
                 type: 'line',
                 data: {
@@ -1131,7 +1593,7 @@
                         y: { 
                             display: false,
                             min: 0,
-                            max: 400
+                            max: 85
                         }
                     },
                     plugins: {
@@ -1372,8 +1834,12 @@
                     console.log('✅ Updated temp:', tempEl.textContent);
                 }
                 if (sfcEl) {
-                    sfcEl.textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
-                    console.log('✅ Updated SFC:', sfcEl.textContent);
+                    const sfc = data.sfc_lb_per_lbf_h ?? (data.fuel_consumption * 3600 * 4.448 / 0.453592);
+                    sfcEl.textContent = sfc.toFixed(2) + ' lb/(lbf·h)';
+                }
+                const egtEl = document.getElementById('metric-egt');
+                if (egtEl && data.egt_c !== undefined) {
+                    egtEl.textContent = Math.round(data.egt_c) + '°C';
                 }
                 
                 console.log('✅ ALL METRICS UPDATED!');
@@ -1385,6 +1851,11 @@
                 // Update other displays
                 checkWarnings(data);
                 animateEngine();
+                
+                // Update CFD if in CFD view
+                if (currentView === 'cfd') {
+                    updateCFD();
+                }
             })
             .catch(error => {
                 console.error('ERROR:', error);
@@ -1404,8 +1875,18 @@
             document.getElementById('afterburner-fuel-value').textContent = afterburnerFuel.toFixed(1) + ' kg/s';
             
             // CALCULATE Advanced tab values from Basic tab
-            // Compressor PR increases with RPM (4:1 at idle, 12:1 at cruise, 25:1 at max)
-            const compressorPr = 4 + (rpm - 1000) / 14000 * 21;  // Linear relationship
+            // J57-P-1 rated inboard speed and pressure ratio (NASA NTRS 20090025895)
+            const N_design = 9602;
+            const PR_design = 9.0;
+            const PR_idle = 3.5;
+            const exponent = 2.2;
+            
+            // Calculate PR using power law with idle offset
+            const N_ratio = Math.max(0.1, rpm / N_design);
+            let compressorPr = PR_idle + (PR_design - PR_idle) * Math.pow(N_ratio, exponent);
+            
+            // Clamp to J57-P-1 physical limits
+            compressorPr = Math.max(2.0, Math.min(compressorPr, 12.0));
             document.getElementById('compressor-pr').value = compressorPr;
             
             // Get air flow (read current value)
@@ -1431,7 +1912,14 @@
             if (thrustEl) thrustEl.textContent = (data.thrust / 1000).toFixed(1) + ' kN';
             if (effEl) effEl.textContent = data.efficiency.toFixed(1) + '%';
             if (tempEl) tempEl.textContent = Math.round(data.exhaust_temp - 273.15) + '°C';
-            if (sfcEl) sfcEl.textContent = (data.fuel_consumption * 1000).toFixed(2) + ' g/kN·s';
+            if (sfcEl) {
+                const sfc = data.sfc_lb_per_lbf_h ?? (data.fuel_consumption * 3600 * 4.448 / 0.453592);
+                sfcEl.textContent = sfc.toFixed(2) + ' lb/(lbf·h)';
+            }
+            const egtEl = document.getElementById('metric-egt');
+            if (egtEl && data.egt_c !== undefined) {
+                egtEl.textContent = Math.round(data.egt_c) + '°C';
+            }
             
             console.log('updatePerformanceDisplays: Updated all metrics');
         }
@@ -1449,13 +1937,16 @@
                 warnings.push('AFTERBURNER TEMP LIMIT - Reduce fuel-air ratio for better performance');
             }
             
-            if (data.exhaust_temp > 1800) {
+            if (data.egt_c > 593) {
+                warnings.push('Turbine EGT limit exceeded (J57-P-1: 1100°F / 593°C)');
+            }
+            if (data.exhaust_temp > 1673) {
                 warnings.push('Extreme exhaust temperature detected');
             }
-            if (data.thrust > 100000) {
+            if (data.thrust > 85000) {
                 warnings.push('Maximum thrust exceeded');
             }
-            if (data.afterburner_active && data.fuel_consumption > 5) {
+            if (data.afterburner_active && (data.sfc_lb_per_lbf_h || 0) > 2.5) {
                 warnings.push('High fuel consumption in afterburner mode');
             }
             
@@ -1472,7 +1963,7 @@
             if (!viewer) return;
             
             const rpm = parseInt(document.getElementById('rpm').value);
-            const thrustFactor = Math.min(1, data.thrust / 100000);
+            const thrustFactor = Math.min(1, data.thrust / 85000);
             const tempFactor = Math.min(1, (data.exhaust_temp - 273.15) / 2000);
             
             console.log('Controlling model:', {

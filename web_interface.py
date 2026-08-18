@@ -8,6 +8,8 @@ the 3D jet engine model using the Brayton cycle simulation results.
 
 from flask import Flask, render_template, request, jsonify
 from engine import simulate_engine
+from engine_reference import CORRECTED_AIRFLOW_KG_S, DRY_MAX, RATED_INBOARD_RPM, WET_MAX
+from cfd_solver import run_cfd_simulation
 import json
 
 app = Flask(__name__)
@@ -82,12 +84,12 @@ def simulate():
         results['fuel_air_ratio'] = fuel_air_ratio  # For combustor visualization
         results['afterburner_fuel'] = afterburner_fuel  # For afterburner visualization
         
-        # Enhanced normalized values for 3D model control
-        max_thrust = 80000.0 if afterburner_mode else 50000.0
+        # Enhanced normalized values for 3D model control (J57/J79 class thrust range)
+        max_thrust = 85000.0 if afterburner_mode else 50000.0
         results['normalized'] = {
             'thrust_factor': min(results['thrust'] / max_thrust, 1.0),
-            'temp_factor': min((results['exhaust_temp'] - 800) / 1200.0, 1.0),  # 800-2000K range
-            'rpm_factor': min(compressor_pr / 30.0, 1.0),  # Updated for higher pressure ratios
+            'temp_factor': min((results['exhaust_temp'] - 400) / 1300.0, 1.0),
+            'rpm_factor': min(compressor_pr / 15.0, 1.0),
             'efficiency_color': max(0, results['efficiency'] / 100.0),
             'afterburner_glow': 1.0 if afterburner_mode else 0.0,
             'altitude_factor': min(altitude / 20000.0, 1.0),  # Altitude effects
@@ -105,112 +107,112 @@ def get_preset(preset_name):
     """Get predefined engine configurations."""
     presets = {
         'idle': {
-            'rpm': 2000,
-            'fuel_air_ratio': 0.015,
-            'compressor_pr': 6.0,
-            'fuel_flow': 0.5,
-            'air_flow': 30.0,
+            'rpm': 5500,
+            'fuel_air_ratio': 0.010,
+            'compressor_pr': 4.5,
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * 0.35 * 0.010,
+            'air_flow': CORRECTED_AIRFLOW_KG_S * 0.35,
             'altitude': 0.0,
             'windspeed': 0.0,
             'mach': 0.0,
             'afterburner_mode': False,
-            'afterburner_fuel': 1.0
+            'afterburner_fuel': 0.0
         },
         'cruise': {
-            'rpm': 8000,
-            'fuel_air_ratio': 0.030,
-            'compressor_pr': 12.0,
-            'fuel_flow': 1.5,
-            'air_flow': 50.0,
+            'rpm': 8200,
+            'fuel_air_ratio': 0.013,
+            'compressor_pr': 8.5,
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * 0.85 * 0.013,
+            'air_flow': CORRECTED_AIRFLOW_KG_S * 0.85,
             'altitude': 11000.0,
             'windspeed': 250.0,
             'mach': 0.8,
             'afterburner_mode': False,
-            'afterburner_fuel': 2.0
+            'afterburner_fuel': 0.0
         },
         'takeoff': {
-            'rpm': 12000,
-            'fuel_air_ratio': 0.050,
-            'compressor_pr': 18.0,
-            'fuel_flow': 3.0,
-            'air_flow': 80.0,
+            'rpm': RATED_INBOARD_RPM,
+            'fuel_air_ratio': DRY_MAX['fuel_air_ratio'],
+            'compressor_pr': DRY_MAX['compressor_pr'],
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * DRY_MAX['fuel_air_ratio'],
+            'air_flow': CORRECTED_AIRFLOW_KG_S,
             'altitude': 0.0,
-            'windspeed': 80.0,
-            'mach': 0.2,
+            'windspeed': 0.0,
+            'mach': 0.0,
             'afterburner_mode': False,
-            'afterburner_fuel': 2.5
+            'afterburner_fuel': 0.0
         },
         'afterburner': {
-            'rpm': 14000,
-            'fuel_air_ratio': 0.065,
-            'compressor_pr': 25.0,
-            'fuel_flow': 4.0,
-            'air_flow': 100.0,
+            'rpm': RATED_INBOARD_RPM,
+            'fuel_air_ratio': WET_MAX['fuel_air_ratio'],
+            'compressor_pr': WET_MAX['compressor_pr'],
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * WET_MAX['fuel_air_ratio'],
+            'air_flow': CORRECTED_AIRFLOW_KG_S,
             'altitude': 0.0,
             'windspeed': 0.0,
             'mach': 0.0,
             'afterburner_mode': True,
-            'afterburner_fuel': 3.0
+            'afterburner_fuel': WET_MAX['afterburner_fuel_kg_s']
         },
         'supercruise': {
-            'rpm': 11000,
-            'fuel_air_ratio': 0.040,
-            'compressor_pr': 20.0,
-            'fuel_flow': 2.0,
-            'air_flow': 70.0,
+            'rpm': 9000,
+            'fuel_air_ratio': 0.014,
+            'compressor_pr': 9.5,
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * 0.9 * 0.014,
+            'air_flow': CORRECTED_AIRFLOW_KG_S * 0.9,
             'altitude': 15000.0,
             'windspeed': 400.0,
             'mach': 1.2,
             'afterburner_mode': False,
-            'afterburner_fuel': 2.0
+            'afterburner_fuel': 0.0
         },
         'combat': {
-            'rpm': 15000,
-            'fuel_air_ratio': 0.075,
-            'compressor_pr': 28.0,
-            'fuel_flow': 4.5,
-            'air_flow': 120.0,
+            'rpm': RATED_INBOARD_RPM,
+            'fuel_air_ratio': WET_MAX['fuel_air_ratio'],
+            'compressor_pr': WET_MAX['compressor_pr'],
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * WET_MAX['fuel_air_ratio'],
+            'air_flow': CORRECTED_AIRFLOW_KG_S,
             'altitude': 0.0,
             'windspeed': 0.0,
             'mach': 0.0,
             'afterburner_mode': True,
-            'afterburner_fuel': 4.0
+            'afterburner_fuel': 2.5
         },
         'military': {
-            'rpm': 13500,
-            'fuel_air_ratio': 0.060,
-            'compressor_pr': 22.0,
-            'fuel_flow': 3.5,
-            'air_flow': 90.0,
+            'rpm': RATED_INBOARD_RPM,
+            'fuel_air_ratio': WET_MAX['fuel_air_ratio'],
+            'compressor_pr': WET_MAX['compressor_pr'],
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * WET_MAX['fuel_air_ratio'],
+            'air_flow': CORRECTED_AIRFLOW_KG_S,
             'altitude': 5000.0,
             'windspeed': 350.0,
             'mach': 1.0,
             'afterburner_mode': True,
-            'afterburner_fuel': 3.5
+            'afterburner_fuel': WET_MAX['afterburner_fuel_kg_s']
         },
         'economy': {
-            'rpm': 6000,
-            'fuel_air_ratio': 0.025,
-            'compressor_pr': 10.0,
-            'fuel_flow': 1.0,
-            'air_flow': 40.0,
+            'rpm': 7000,
+            'fuel_air_ratio': 0.012,
+            'compressor_pr': 7.0,
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * 0.7 * 0.012,
+            'air_flow': CORRECTED_AIRFLOW_KG_S * 0.7,
             'altitude': 12000.0,
             'windspeed': 200.0,
             'mach': 0.6,
             'afterburner_mode': False,
-            'afterburner_fuel': 1.5
+            'afterburner_fuel': 0.0
         },
         'test': {
-            'rpm': 5000,
-            'fuel_air_ratio': 0.020,
-            'compressor_pr': 8.0,
-            'fuel_flow': 0.8,
-            'air_flow': 35.0,
+            'rpm': 6000,
+            'fuel_air_ratio': 0.011,
+            'compressor_pr': 6.0,
+            'fuel_flow': CORRECTED_AIRFLOW_KG_S * 0.5 * 0.011,
+            'air_flow': CORRECTED_AIRFLOW_KG_S * 0.5,
             'altitude': 0.0,
             'windspeed': 0.0,
             'mach': 0.0,
             'afterburner_mode': False,
-            'afterburner_fuel': 1.0
+            'afterburner_fuel': 0.0
         }
     }
     
@@ -218,6 +220,36 @@ def get_preset(preset_name):
         return jsonify(presets[preset_name])
     else:
         return jsonify({'error': 'Preset not found'}), 404
+
+
+@app.route('/api/cfd', methods=['POST'])
+def cfd_simulation():
+    """
+    API endpoint to run CFD simulation for nozzle exhaust visualization.
+    Takes current engine state and returns 2D flow field data.
+    """
+    try:
+        data = request.json
+        
+        # Run CFD simulation with engine data
+        cfd_result = run_cfd_simulation(data)
+        
+        # Add debug info to response
+        cfd_result['_debug'] = {
+            'input_exhaust_velocity': data.get('exhaust_velocity', 'NOT_SET'),
+            'input_turbine_exit_temp': data.get('turbine_exit_temp', 'NOT_SET'),
+            'input_afterburner_active': data.get('afterburner_active', 'NOT_SET'),
+            'computed_exit_mach': cfd_result.get('exit_mach'),
+            'computed_exit_temp': cfd_result.get('exit_temp'),
+            'computed_exit_velocity': cfd_result.get('exit_velocity')
+        }
+        
+        return jsonify(cfd_result)
+        
+    except Exception as e:
+        import traceback
+        return jsonify({'error': str(e), 'traceback': traceback.format_exc()}), 500
+
 
 if __name__ == '__main__':
     print("🚀 Starting Jet Engine Simulator Web Interface...")
