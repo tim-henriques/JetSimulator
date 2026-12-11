@@ -139,7 +139,7 @@ async def root():
         ]
     }
 
-@app.post("/simulate", response_model=SimulationResponse)
+@app.post("/api/simulate", response_model=SimulationResponse)
 async def simulate(request: SimulationRequest) -> SimulationResponse:
     """
     Run engine simulation with given parameters.
@@ -203,7 +203,7 @@ async def simulate(request: SimulationRequest) -> SimulationResponse:
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Simulation error: {str(e)}")
 
-@app.get("/presets")
+@app.get("/api/presets")
 async def get_presets():
     """Get predefined engine operating presets."""
     presets = {
@@ -250,7 +250,7 @@ async def get_presets():
     }
     return presets
 
-@app.get("/health")
+@app.get("/api/health")
 async def health_check():
     """Health check endpoint."""
     return {"status": "healthy", "timestamp": "2024-01-01T00:00:00Z"}
