@@ -174,7 +174,7 @@ const EngineVisualization = ({ engineData, parameters }) => {
   // Flow visualization
   const airFlow = data.corrected_air_flow || 50;
   const fuelFlow = data.total_fuel_flow || 1.5;
-  const totalFlow = airFlow + fuelFlow;
+
   
   const flowThickness = getFlowThickness(airFlow);
   
